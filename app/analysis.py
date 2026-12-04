@@ -4,7 +4,7 @@ import threading
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
-from . import sources
+from . import settings, sources
 from .model import ASPECT, DIRECTIONS, Site, weather_from_tmy
 
 _pool = ThreadPoolExecutor(max_workers=16)
@@ -60,6 +60,9 @@ def analyse(lat, lon, facing='best', tilt=35):
             raise
         history = None  # only refines the result; carry on without it
     site = get_site(lat, lon, history)
+    addr = address_job.result()
+    cfg = settings.for_country(addr['country_code'] if addr else None)
+    loss = cfg['system']['system_losses_pct'] / 100
 
     best_tilt, best_az = site.best_orientation()
     if facing == 'best':
@@ -68,10 +71,10 @@ def analyse(lat, lon, facing='best', tilt=35):
         plane = (0, 0)
     else:
         plane = (tilt, ASPECT[facing])
-    main = site.analyse(*plane)
+    main = site.analyse(*plane, loss=loss)
 
-    directions = [{'key': k, 'label': label, 'kwh': site.yearly_kwh(tilt, a)} for k, label, a in DIRECTIONS]
-    directions.append({'key': 'flat', 'label': 'Flat', 'kwh': site.yearly_kwh(0, 0)})
+    directions = [{'key': k, 'label': label, 'kwh': site.yearly_kwh(tilt, a, loss)} for k, label, a in DIRECTIONS]
+    directions.append({'key': 'flat', 'label': 'Flat', 'kwh': site.yearly_kwh(0, 0, loss)})
 
     yearly = site.yearly_sunshine
     variation = (statistics.pstdev(yearly) / statistics.mean(yearly) * 100) if len(yearly) > 2 else None
@@ -88,9 +91,11 @@ def analyse(lat, lon, facing='best', tilt=35):
 
     src = site.source
     return {
-        'place': {'lat': lat, 'lon': lon, 'elevation': site.elevation, 'address': address_job.result()},
+        'place': {'lat': lat, 'lon': lon, 'elevation': site.elevation, 'address': addr['name'] if addr else None,
+                  'country': addr['country_code'] if addr else None},
+        'settings': cfg,
         'main': main,
-        'best': {'kwh': site.yearly_kwh(best_tilt, best_az), 'tilt': best_tilt, 'azimuth': best_az},
+        'best': {'kwh': site.yearly_kwh(best_tilt, best_az, loss), 'tilt': best_tilt, 'azimuth': best_az},
         'directions': directions,
         'direction_tilt': tilt,
         'horizon': horizon,

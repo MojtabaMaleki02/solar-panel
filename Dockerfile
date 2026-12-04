@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY web ./web
+COPY settings.toml .
 
 RUN useradd --create-home solar && mkdir -p /data/cache && chown -R solar /data
 USER solar

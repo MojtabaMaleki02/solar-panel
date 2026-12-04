@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, sources
+from . import config, settings, sources
 from .analysis import analyse
 
 WEB = config.ROOT / 'web'
@@ -29,7 +29,8 @@ def index():
 
 @app.get('/healthz', include_in_schema=False)
 def health():
-    return {'ok': True}
+    problem = settings.error()
+    return {'ok': True, 'settings_error': problem} if problem else {'ok': True}
 
 
 @app.get('/api/config')
@@ -39,6 +40,7 @@ def map_config():
                   'maxNativeZoom': config.TILE_MAX_NATIVE_ZOOM},
         'labels': config.LABELS_URL or None,
         'start': config.MAP_START,
+        'settings': settings.for_country(None),
     }
 
 

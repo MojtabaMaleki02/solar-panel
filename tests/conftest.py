@@ -22,7 +22,7 @@ def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(sources, 'tmy', lambda lat, lon: load('tmy_aachen.json.gz'))
     monkeypatch.setattr(sources, 'monthly_history', lambda lat, lon: load('mrcalc_aachen.json'))
     monkeypatch.setattr(sources, 'horizon', lambda lat, lon: load('horizon_aachen.json'))
-    monkeypatch.setattr(sources, 'address', lambda lat, lon: 'Markt 1, 52062 Aachen, Germany')
+    monkeypatch.setattr(sources, 'address', lambda lat, lon: {'name': 'Markt 1, 52062 Aachen, Germany', 'country_code': 'DE'})
     monkeypatch.setattr(sources, 'search', lambda q: [{'name': 'Aachen, Germany', 'lat': 50.776, 'lon': 6.084}])
     analysis._sites.clear()
     yield

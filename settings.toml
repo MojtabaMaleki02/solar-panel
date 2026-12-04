@@ -1,0 +1,56 @@
+# Solar check settings: prices, costs and assumptions.
+#
+# Edit this file and save it: the app picks up the change within a few seconds,
+# no restart needed. If you make a mistake (a misspelt name, a negative price),
+# the app keeps using the last good settings and shows the error at /healthz.
+#
+# Users can still change prices in the app for their own calculation; these are
+# the starting values they see.
+
+# ---------------------------------------------------------------- prices
+# Used everywhere, unless a country below sets its own value.
+# The values here are typical for Germany; check them before going live.
+[defaults]
+currency = "EUR"                    # ISO 4217 code: EUR, GBP, CHF, USD, ...
+electricity_price = 0.30            # per kWh: what a household pays for grid electricity
+electricity_price_rise_pct = 0.0    # expected rise of the electricity price, % a year
+feed_in_tariff = 0.08               # per kWh: paid for solar electricity sold to the grid
+self_use_pct = 40                   # share of the solar electricity used at home, %
+installation_cost_per_kwp = 1400    # all-in price per kWp installed (panels, inverter, mounting, labour)
+maintenance_pct = 1.0               # maintenance and insurance per year, % of the installation cost
+grid_co2_kg_per_kwh = 0.38          # CO2 of the grid electricity that solar replaces
+
+# ---------------------------------------------------------------- countries
+# Each country can override any value from [defaults]. The app picks the country
+# from where the user clicks (ISO 3166 two-letter code, e.g. DE, NL, ES, GB, CH).
+# Countries not listed here use [defaults].
+
+[countries.DE]
+name = "Germany"
+
+# Template for a new country: copy, remove the leading '# ', fill in real values.
+# [countries.NL]
+# name = "Netherlands"
+# electricity_price = 0.00
+# feed_in_tariff = 0.00
+# installation_cost_per_kwp = 0
+# grid_co2_kg_per_kwh = 0.00
+
+# ---------------------------------------------------------------- system
+# Panel and system assumptions (the same for every country).
+[system]
+panel_watt = 430                    # power of one panel, W
+panel_area_m2 = 1.95                # area of one panel, m²
+usable_share_pct = 80               # share of a drawn surface panels can cover (edges, chimneys, walkways)
+lifetime_years = 25                 # years the calculation runs
+degradation_pct = 0.5               # yearly loss of panel output, %
+system_losses_pct = 14              # cables, inverter and dirt, % (PVGIS default)
+
+# ---------------------------------------------------------------- verdict
+# When a spot counts as "Good place for solar" or "Worth considering".
+# Yield is electricity per kWp of panels per year; payback is in years.
+[verdict]
+good_min_yield = 900
+good_max_payback_years = 10
+ok_min_yield = 650
+ok_max_payback_years = 15

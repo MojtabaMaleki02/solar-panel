@@ -24,6 +24,22 @@ def test_analyze(offline):
     assert d['horizon']['terrain'] and d['horizon']['summer']
     assert len(d['climate']['monthly_temp']) == 12
     assert 0 < d['climate']['sunshine_variation_pct'] < 15
+    assert d['place']['country'] == 'DE'
+    assert d['settings']['country_name'] == 'Germany' and d['settings']['prices']['currency'] == 'EUR'
+
+
+def test_system_losses_come_from_settings(offline, monkeypatch):
+    from app import settings
+    base = client.get('/api/analyze', params={'lat': 50.78, 'lon': 6.08, 'facing': 'S'}).json()['main']['kwh']
+    original = settings.for_country
+
+    def more_losses(code):
+        cfg = original(code)
+        cfg['system']['system_losses_pct'] = 24
+        return cfg
+    monkeypatch.setattr(settings, 'for_country', more_losses)
+    more = client.get('/api/analyze', params={'lat': 50.78, 'lon': 6.08, 'facing': 'S'}).json()['main']['kwh']
+    assert abs(more / base - 0.76 / 0.86) < 1e-6
 
 
 def test_analyze_roof_direction(offline):

@@ -117,9 +117,12 @@ def search(text):
 
 
 def address(lat, lon):
+    '''{'name': full address, 'country_code': 'DE'}, or None if the geocoder is unavailable.'''
     key = {'lat': round(lat, 4), 'lon': round(lon, 4)}
     try:
-        d = cached('reverse', key, lambda: _geocoder('reverse', dict(key, zoom=18)), days=90)
-        return d.get('display_name')
+        d = cached('reverse-v2', key, lambda: _geocoder('reverse', dict(key, zoom=18, addressdetails=1)), days=90)
     except SourceError:
         return None
+    if not isinstance(d, dict) or 'display_name' not in d:
+        return None
+    return {'name': d['display_name'], 'country_code': (d.get('address') or {}).get('country_code', '').upper() or None}

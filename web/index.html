@@ -143,15 +143,41 @@ const fmt = (n, d = 0) => (n == null || !isFinite(n)) ? '–' : Number(n).toLoca
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const LIFETIME = 25, DEGRADATION = 0.005, PANEL_W = 430, PANEL_M2 = 1.95;
 const FACINGS = [['best', 'Best possible'], ['S', 'South'], ['SE', 'South-east'], ['SW', 'South-west'], ['E', 'East'],
   ['W', 'West'], ['NE', 'North-east'], ['NW', 'North-west'], ['N', 'North'], ['flat', 'Flat roof']];
 
-// Settings: editable in the panel and remembered in this browser
-const setup = Object.assign({ kwp: 5, facing: 'best', tilt: 35, price: 0.30, selfUse: 40, feedIn: 0.08, cost: 1400, co2: 0.38,
-  usable: 80, maint: 1, rise: 0 },
-  JSON.parse(localStorage.getItem('solar-setup') || '{}'));
-const save = () => localStorage.setItem('solar-setup', JSON.stringify(setup));
+// Prices and assumptions come from settings.toml on the server (per country). What the user changes
+// by hand is remembered in this browser: their roof choices in `prefs`, changed prices in `overrides`.
+const FIELDS = { // input name -> setting name in settings.toml
+  price: 'electricity_price', rise: 'electricity_price_rise_pct', feedIn: 'feed_in_tariff', selfUse: 'self_use_pct',
+  cost: 'installation_cost_per_kwp', maint: 'maintenance_pct', co2: 'grid_co2_kg_per_kwh', usable: 'usable_share_pct' };
+const FIELD_LABELS = { price: 'electricity price', rise: 'price rise', feedIn: 'feed-in tariff', selfUse: 'share used at home',
+  cost: 'cost per kWp', maint: 'maintenance', co2: 'grid CO₂', usable: 'usable share' };
+localStorage.removeItem('solar-setup'); // settings from older versions
+const prefs = Object.assign({ kwp: 5, facing: 'best', tilt: 35 }, JSON.parse(localStorage.getItem('solar-prefs') || '{}'));
+const overrides = JSON.parse(localStorage.getItem('solar-overrides') || '{}');
+let cfg = null, setup = {}, LIFETIME = 25, DEGRADATION = 0.005, PANEL_W = 430, PANEL_M2 = 1.95, VERDICT = null, CURRENCY = 'EUR';
+
+function applySettings(c) {
+  cfg = c;
+  const base = {};
+  for (const [name, key] of Object.entries(FIELDS)) base[name] = key in c.prices ? c.prices[key] : c.system[key];
+  setup = Object.assign(base, overrides, prefs);
+  LIFETIME = c.system.lifetime_years;
+  DEGRADATION = c.system.degradation_pct / 100;
+  PANEL_W = c.system.panel_watt;
+  PANEL_M2 = c.system.panel_area_m2;
+  VERDICT = c.verdict;
+  CURRENCY = c.prices.currency;
+}
+function save() {
+  localStorage.setItem('solar-prefs', JSON.stringify(prefs));
+  localStorage.setItem('solar-overrides', JSON.stringify(overrides));
+}
+const cur = (v, d = 0) => (v == null || !isFinite(v)) ? '–' : new Intl.NumberFormat('en-US',
+  { style: 'currency', currency: CURRENCY, minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+const curSym = () => new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY }).formatToParts(0)
+  .find((p) => p.type === 'currency').value;
 
 /* ---------------- map */
 const map = L.map('map', { zoomControl: false }).setView([50.7753, 6.0839], 16);
@@ -167,6 +193,7 @@ map.on('click', (e) => {
   analyze(e.latlng.lat, e.latlng.lng);
 });
 fetch('/api/config').then((r) => r.json()).then((c) => {
+  applySettings(c.settings);
   L.tileLayer(c.tiles.url, { maxNativeZoom: c.tiles.maxNativeZoom, maxZoom: 21, attribution: c.tiles.attribution }).addTo(map);
   if (c.labels) L.tileLayer(c.labels, { maxNativeZoom: c.tiles.maxNativeZoom, maxZoom: 21 }).addTo(map);
   if (c.start) map.setView([c.start[0], c.start[1]], c.start[2] || 16);
@@ -310,6 +337,7 @@ async function analyze(lat, lon, fromArea = false) {
     const d = await getJSON('/api/analyze?' + q);
     if (mine !== request) return; // a newer click won
     data = d;
+    applySettings(d.settings);
     render();
   } catch (err) {
     if (mine !== request) return;
@@ -364,9 +392,11 @@ function render() {
   const ratio = m.kwh / d.best.kwh;
   const pays = e.payback === Infinity ? `It would not pay back within ${LIFETIME} years.` : `Pays for itself in about ${fmt(e.payback, e.payback < 10 ? 1 : 0)} years.`;
   let v;
-  if (m.kwh >= 900 && e.payback <= 10) v = ['good', '✓', 'Good place for solar', pays];
-  else if (m.kwh >= 650 && e.payback <= 15) v = ['ok', '!', 'Worth considering', m.kwh < 900 ? `${pays} The panels get less sun than ideal.` : `${pays} That's slower than usual.`];
-  else v = ['bad', '✕', 'Probably not worth it', m.kwh < 650 ? `Too little sun reaches the panels. ${pays}` : pays];
+  const V = VERDICT;
+  if (m.kwh >= V.good_min_yield && e.payback <= V.good_max_payback_years) v = ['good', '✓', 'Good place for solar', pays];
+  else if (m.kwh >= V.ok_min_yield && e.payback <= V.ok_max_payback_years) v = ['ok', '!', 'Worth considering',
+    m.kwh < V.good_min_yield ? `${pays} The panels get less sun than ideal.` : `${pays} That's slower than usual.`];
+  else v = ['bad', '✕', 'Probably not worth it', m.kwh < V.ok_min_yield ? `Too little sun reaches the panels. ${pays}` : pays];
 
   const best = d.directions.slice().sort((a, b) => b.kwh - a.kwh)[0];
   let tip = '';
@@ -387,7 +417,7 @@ function render() {
       <button class="linkbtn" id="clear3">Clear</button></div>` : ''}
     <div class="figures">
       ${fig('Electricity per year', fmt(e.kwh), 'kWh')}
-      ${fig('Installation cost', '€' + fmt(e.cost))}
+      ${fig('Installation cost', cur(e.cost))}
       ${fig('Payback time', e.payback === Infinity ? 'Never' : fmt(e.payback, 1), e.payback === Infinity ? '' : 'years')}
       ${fig('Net income, year 1', money(e.first.net))}
       ${fig(`Profit over ${LIFETIME} years`, money(e.profit))}
@@ -398,19 +428,19 @@ function render() {
 
     <h2>Costs and income</h2>
     <table class="money">
-      <tr><td>Installation <span class="sub">(${fmt(size.kwp, 1)} kWp × €${fmt(setup.cost)})</span></td><td class="neg">−€${fmt(e.cost)}</td></tr>
+      <tr><td>Installation <span class="sub">(${fmt(size.kwp, 1)} kWp × ${cur(setup.cost)})</span></td><td class="neg">−${cur(e.cost)}</td></tr>
       <tr class="head"><td colspan="2">First year</td></tr>
-      <tr><td>Used at home: ${fmt(e.kwhSelf)} kWh <span class="sub">saves €${fmt(setup.price, 2)}/kWh</span></td><td>€${fmt(e.first.savings)}</td></tr>
-      <tr><td>Sold to the grid: ${fmt(e.kwhSold)} kWh <span class="sub">at €${fmt(setup.feedIn, 2)}/kWh</span></td><td>€${fmt(e.first.sales)}</td></tr>
-      <tr><td>Maintenance and insurance <span class="sub">(${fmt(setup.maint, 1)}% of cost)</span></td><td class="neg">−€${fmt(e.maint)}</td></tr>
+      <tr><td>Used at home: ${fmt(e.kwhSelf)} kWh <span class="sub">saves ${cur(setup.price, 2)}/kWh</span></td><td>${cur(e.first.savings)}</td></tr>
+      <tr><td>Sold to the grid: ${fmt(e.kwhSold)} kWh <span class="sub">at ${cur(setup.feedIn, 2)}/kWh</span></td><td>${cur(e.first.sales)}</td></tr>
+      <tr><td>Maintenance and insurance <span class="sub">(${fmt(setup.maint, 1)}% of cost)</span></td><td class="neg">−${cur(e.maint)}</td></tr>
       <tr class="total"><td>Net income in year 1</td><td>${money(e.first.net)}</td></tr>
       <tr class="head"><td colspan="2">Over ${LIFETIME} years</td></tr>
-      <tr><td>Savings and sales</td><td>€${fmt(e.income)}</td></tr>
-      <tr><td>Maintenance and insurance</td><td class="neg">−€${fmt(e.maintTotal)}</td></tr>
-      <tr><td>Installation</td><td class="neg">−€${fmt(e.cost)}</td></tr>
+      <tr><td>Savings and sales</td><td>${cur(e.income)}</td></tr>
+      <tr><td>Maintenance and insurance</td><td class="neg">−${cur(e.maintTotal)}</td></tr>
+      <tr><td>Installation</td><td class="neg">−${cur(e.cost)}</td></tr>
       <tr class="total"><td>Profit</td><td>${money(e.profit)}</td></tr>
       <tr><td>Return on investment</td><td>${fmt(e.roi)}%</td></tr>
-      <tr><td>Cost of your solar electricity <span class="sub">(vs €${fmt(setup.price, 2)} from the grid)</span></td><td>€${fmt(e.costPerKwh, 3)}/kWh</td></tr>
+      <tr><td>Cost of your solar electricity <span class="sub">(vs ${cur(setup.price, 2)} from the grid)</span></td><td>${cur(e.costPerKwh, 3)}/kWh</td></tr>
       <tr><td>CO₂ avoided</td><td>${fmt(e.co2Total)} t</td></tr>
     </table>
     <h2>Your money over ${LIFETIME} years</h2>
@@ -439,16 +469,17 @@ function render() {
     <dl class="facts">${factsHTML(d, size.kwp)}</dl>
 
     <h2>Your setup</h2>
+    <p class="caption" style="margin:-2px 0 10px">${profileNote()}</p>
     <form class="inputs" id="setup" onsubmit="return false">
       ${size.fromArea
         ? `<label>Usable share of surface (%)<input name="usable" type="number" min="10" max="100" step="5" value="${setup.usable}"></label>`
         : `<label>System size (kWp)<input name="kwp" type="number" min="0.5" max="1000" step="0.5" value="${setup.kwp}"></label>`}
       <label>Roof faces<select name="facing">${FACINGS.map(([k, l]) => `<option value="${k}" ${k === setup.facing ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label ${setup.facing === 'flat' ? 'hidden' : ''}>Roof tilt (°)<input name="tilt" type="number" min="0" max="90" value="${setup.tilt}"></label>
-      <label>Electricity price (€/kWh)<input name="price" type="number" min="0" step="0.01" value="${setup.price}"></label>
+      <label>Electricity price (${curSym()}/kWh)<input name="price" type="number" min="0" step="0.01" value="${setup.price}"></label>
       <label>Used at home (%)<input name="selfUse" type="number" min="0" max="100" step="5" value="${setup.selfUse}"></label>
-      <label>Feed-in tariff (€/kWh)<input name="feedIn" type="number" min="0" step="0.01" value="${setup.feedIn}"></label>
-      <label>Cost per kWp (€)<input name="cost" type="number" min="0" step="50" value="${setup.cost}"></label>
+      <label>Feed-in tariff (${curSym()}/kWh)<input name="feedIn" type="number" min="0" step="0.01" value="${setup.feedIn}"></label>
+      <label>Cost per kWp (${curSym()})<input name="cost" type="number" min="0" step="50" value="${setup.cost}"></label>
       <label>Maintenance (% of cost a year)<input name="maint" type="number" min="0" max="10" step="0.1" value="${setup.maint}"></label>
       <label>Electricity price rise (% a year)<input name="rise" type="number" min="-5" max="15" step="0.5" value="${setup.rise}"></label>
       <label>Grid CO₂ (kg/kWh)<input name="co2" type="number" min="0" step="0.01" value="${setup.co2}"></label>
@@ -465,18 +496,32 @@ function render() {
   if (m.daily) drawDaily(m.daily, size.kwp);
   drawBalance(e);
   if ($('#clear3')) $('#clear3').addEventListener('click', () => clearArea(true));
+  if ($('#reset-prices')) $('#reset-prices').addEventListener('click', () => {
+    Object.keys(overrides).forEach((k) => delete overrides[k]);
+    save(); applySettings(cfg); render();
+  });
   if (d.horizon) drawHorizon(d.horizon);
 
   $('#setup').addEventListener('change', (ev) => {
     const f = ev.target.name;
     if (!f) return;
-    setup[f] = f === 'facing' ? ev.target.value : Number(ev.target.value);
+    const value = f === 'facing' ? ev.target.value : Number(ev.target.value);
+    setup[f] = value;
+    if (f in FIELDS) overrides[f] = value; else prefs[f] = value;
     save();
     if (f === 'facing' || f === 'tilt') analyze(place.lat, place.lon, !!area); else render();
   });
 }
 
-const money = (v) => (v < 0 ? '<span class="neg">−€' + fmt(-v) + '</span>' : '€' + fmt(v));
+const money = (v) => (v < 0 ? '<span class="neg">−' + cur(-v) + '</span>' : cur(v));
+function profileNote() {
+  const changed = Object.keys(overrides).filter((k) => overrides[k] !== (k in FIELDS && FIELDS[k] in cfg.prices ? cfg.prices[FIELDS[k]] : cfg.system[FIELDS[k]]));
+  let text = cfg.has_profile ? `Prices for ${esc(cfg.country_name)}.`
+    : cfg.country ? `<b>No price profile for this country (${esc(cfg.country)}) yet:</b> using default prices in ${esc(CURRENCY)}. Check them below.`
+    : 'Default prices.';
+  if (changed.length) text += ` You changed: ${changed.map((k) => FIELD_LABELS[k]).join(', ')}. <button class="linkbtn" id="reset-prices">Reset</button>`;
+  return text;
+}
 const fig = (label, value, unit = '') => `<div class="fig"><div class="label">${label}</div><div class="value">${value}${unit ? `<span class="unit">${unit}</span>` : ''}</div></div>`;
 
 function factsHTML(d, kwp) {
@@ -621,7 +666,7 @@ function drawBalance(e) {
   const { step } = niceMax(Math.max(hi - lo, 1) / 1.5);
   const bottom = Math.floor(lo / step) * step, top = Math.ceil(hi / step) * step || step;
   const x = (yr) => ml + (yr / LIFETIME) * pw, y = (v) => mt + ph - ((v - bottom) / (top - bottom)) * ph;
-  const eur = (v) => (v < 0 ? '−' : '') + '€' + (Math.abs(v) >= 1000 ? fmt(Math.abs(v) / 1000, Math.abs(v) < 10000 && v % 1000 ? 1 : 0) + 'k' : fmt(Math.abs(v)));
+  const eur = (v) => (v < 0 ? '−' : '') + curSym() + (Math.abs(v) >= 1000 ? fmt(Math.abs(v) / 1000, Math.abs(v) < 10000 && v % 1000 ? 1 : 0) + 'k' : fmt(Math.abs(v)));
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Running money balance over ${LIFETIME} years">`;
   for (let v = bottom; v <= top + 1e-9; v += step) {
     s += `<line class="gridline" x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${ml - 6}" y="${y(v) + 3}" text-anchor="end">${eur(v)}</text>`;

@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import pvlib
 
-SYSTEM_LOSS = 0.14      # PVGIS default
+SYSTEM_LOSS = 0.14      # default; the app passes the value from settings.toml
 ALBEDO = 0.2
 FAIMAN_U0, FAIMAN_U1 = 26.9, 6.2   # PVGIS coefficients for free-standing / rack-mounted c-Si
 PDC0 = 1000.0           # W, i.e. 1 kWp
@@ -64,7 +64,7 @@ class Site:
         self.spectral = pd.Series(
             pvlib.spectrum.spectral_factor_firstsolar(pw, am_abs, module_type='monosi'), index=weather.index
         ).fillna(1.0).clip(0.8, 1.2)
-        self._yearly = {}  # (tilt, azimuth) -> kWh per kWp
+        self._yearly_dc = {}  # (tilt, azimuth) -> kWh per kWp before system losses
         self._best = None
         self.month = weather.index.month
         # "sun time": hour of day shifted by longitude, so 12:00 is close to solar noon
@@ -91,21 +91,22 @@ class Site:
         temp_mod = pvlib.temperature.faiman(irr['poa_global'], w['temp_air'], w['wind_speed'], u0=FAIMAN_U0, u1=FAIMAN_U1)
         pdc = pvlib.pvarray.huld(effective, temp_mod, PDC0, cell_type='csi', k_version='pvgis5')
         pdc = pd.Series(np.nan_to_num(np.asarray(pdc, dtype=float)), index=w.index).clip(lower=0)
-        pac = pdc * (1 - SYSTEM_LOSS)
-        return {'poa': irr['poa_global'], 'reflected': reflected, 'effective': effective, 'pdc': pdc, 'pac': pac}
+        return {'poa': irr['poa_global'], 'reflected': reflected, 'effective': effective, 'pdc': pdc}
 
-    def yearly_kwh(self, tilt, azimuth):
+    def yearly_kwh(self, tilt, azimuth, loss=SYSTEM_LOSS):
+        '''kWh per kWp per year after system losses (loss is a fraction, e.g. 0.14).'''
         key = (round(tilt, 1), round(azimuth, 1))
-        if key not in self._yearly:
-            self._yearly[key] = float(self._run(*key)['pac'].sum() / 1000)
-        return self._yearly[key]
+        if key not in self._yearly_dc:
+            self._yearly_dc[key] = float(self._run(*key)['pdc'].sum() / 1000)
+        return self._yearly_dc[key] * (1 - loss)
 
-    def analyse(self, tilt, azimuth):
+    def analyse(self, tilt, azimuth, loss=SYSTEM_LOSS):
         '''Full breakdown for one orientation, per kWp.'''
         r = self._run(round(tilt, 1), round(azimuth, 1))
-        poa, refl, eff, pdc, pac = r['poa'].sum(), r['reflected'].sum(), r['effective'].sum(), r['pdc'].sum(), r['pac'].sum()
-        monthly = r['pac'].groupby(self.month).sum() / 1000
-        daily = r['pac'].groupby([self.month, self.sun_hour]).mean()  # W per kWp, average for each hour of day
+        ac = r['pdc'] * (1 - loss)
+        poa, refl, eff, pdc, pac = r['poa'].sum(), r['reflected'].sum(), r['effective'].sum(), r['pdc'].sum(), ac.sum()
+        monthly = ac.groupby(self.month).sum() / 1000
+        daily = ac.groupby([self.month, self.sun_hour]).mean()  # W per kWp, average for each hour of day
         return {
             'kwh': float(pac / 1000),
             'monthly': [float(monthly.get(m, 0.0)) for m in range(1, 13)],
@@ -114,7 +115,7 @@ class Site:
                 'angle': pct(refl, poa),
                 'spectrum': pct(eff, refl),
                 'temperature': pct(pdc, eff * PDC0 / 1000),
-                'system': -SYSTEM_LOSS * 100,
+                'system': -loss * 100,
                 'total': pct(pac, poa * PDC0 / 1000),
             },
             'daily': {str(m): [float(daily.get((m, h), 0.0)) for h in range(24)] for m in range(1, 13)},
