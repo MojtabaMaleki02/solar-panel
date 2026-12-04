@@ -1,6 +1,10 @@
 # Solar check
 
-Click a spot on a satellite map and see whether solar panels there are a good idea: a verdict, payback time, yearly electricity, savings, CO₂, the best roof direction and angle, monthly and hourly production, shading from hills, climate and losses.
+Draw the surface you want to cover with solar panels on a satellite map (a box, or any shape), or just click a roof, and see whether it's a good idea: how many panels fit, a verdict, payback time, a full cost and income breakdown over 25 years, yearly electricity, CO₂, the best roof direction and angle, monthly and hourly production, shading from hills, climate and losses.
+
+### How the drawn surface becomes a system
+
+The map shows a roof from above, so a sloped roof's real surface is larger: outline area ÷ cos(tilt). Of that, a usable share (default 80%, adjustable) leaves room for edges, chimneys and walkways. The panel count is the usable area divided by the area of one panel (430 W, 1.95 m²), and the system size follows from it.
 
 ## Run it
 
@@ -32,7 +36,7 @@ No API keys are needed.
 
    Everything is cached on disk (`.cache/`, 180 days), so later clicks nearby are instant and PVGIS is not asked again.
 2. The server simulates the panels hour by hour with [pvlib](https://pvlib-python.readthedocs.io/), following the PVGIS method: Perez sky model, Martin–Ruiz reflection losses, First Solar spectral correction, Faiman module temperature, Huld efficiency model for crystalline silicon, and 14% system losses (cables, inverter, dirt). It finds the best tilt and direction and compares all roof directions.
-3. The browser calculates the money from the user's settings (system size, electricity price, share used at home, feed-in tariff, cost per kWp, grid CO₂), so changing them is instant. Panels lose 0.5% a year over 25 years.
+3. The browser calculates the money year by year from the user's settings (system size or drawn surface, electricity price and its yearly rise, share used at home, feed-in tariff, cost per kWp, maintenance and insurance as a yearly share of the cost, grid CO₂), so changing them is instant. Panels lose 0.5% a year over 25 years. Results: installation cost, first-year savings, sales, maintenance and net income, 25-year income, profit, return on investment, the cost per kWh of the solar electricity, and the payback year. Subsidies, loans, taxes and discounting are not included.
 
 ## Accuracy
 
