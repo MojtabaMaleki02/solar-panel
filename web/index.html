@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar check</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<style>
+  :root {
+    --surface: #ffffff; --surface-2: #f3f3f1; --ink: #191919; --ink-2: #666666; --border: rgba(11,11,11,.12);
+    --grid: #e7e7e7; --axis: #c2c2c2; --terrain: #c9c9c6;
+    --s1: #257de0; --s1-dark: #1757ac; --s2: #f47230;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --surface: #191919; --surface-2: #242424; --ink: #efefef; --ink-2: #9c9c9c; --border: rgba(255,255,255,.12);
+      --grid: #303030; --axis: #474747; --terrain: #4a4a48; --s1: #338ced; --s1-dark: #84b9f3; --s2: #e76624; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font: 14px/1.45 var(--font); color: var(--ink); }
+  #map { position: fixed; inset: 0; }
+  [hidden] { display: none !important; }
+
+  .search { position: fixed; z-index: 1000; top: 14px; left: 14px; width: min(380px, calc(100vw - 28px));
+    background: var(--surface); border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+  .search form { display: flex; }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; padding: 12px 14px; outline: none; }
+  .search button { border: 0; background: none; color: var(--s1); font: inherit; font-weight: 600; padding: 0 14px; cursor: pointer; }
+  .search ul { list-style: none; margin: 0; padding: 0; }
+  .search li { padding: 9px 14px; cursor: pointer; font-size: 13px; border-top: 1px solid var(--border); }
+  .search li:hover { background: var(--surface-2); }
+
+  .panel { position: fixed; z-index: 1000; top: 14px; right: 14px; bottom: 14px; width: min(440px, calc(100vw - 28px));
+    background: var(--surface); border-radius: 12px; box-shadow: 0 2px 16px rgba(0,0,0,.25); overflow-y: auto; padding: 20px 20px 24px; }
+  @media (max-width: 800px) { .panel { top: auto; height: 60vh; } }
+  h1 { font-size: 18px; margin: 0 0 2px; line-height: 1.3; }
+  h2 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin: 24px 0 8px; font-weight: 600; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 12.5px; }
+  .hint { text-align: center; padding: 48px 12px; }
+  .hint ul { text-align: left; display: inline-block; margin: 14px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+
+  .verdict { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 10px; margin: 14px 0 12px; }
+  .verdict .icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 18px; }
+  .verdict b { font-size: 17px; display: block; }
+  .verdict.good { background: color-mix(in srgb, var(--good) 13%, var(--surface)); } .verdict.good .icon { background: var(--good); }
+  .verdict.ok { background: color-mix(in srgb, var(--warning) 18%, var(--surface)); } .verdict.ok .icon { background: var(--warning); color: #0b0b0b; }
+  .verdict.bad { background: color-mix(in srgb, var(--critical) 13%, var(--surface)); } .verdict.bad .icon { background: var(--critical); }
+  .tipbox { background: var(--surface-2); border-radius: 9px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+
+  .figures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .fig { background: var(--surface-2); border-radius: 9px; padding: 9px 11px; }
+  .fig .label { color: var(--ink-2); font-size: 11.5px; line-height: 1.3; }
+  .fig .value { font-size: 18px; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+  .fig .unit { font-size: 12px; color: var(--ink-2); font-weight: 500; margin-left: 2px; }
+
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .chart .tick { fill: var(--ink-2); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .chart .label { fill: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .baseline { stroke: var(--axis); stroke-width: 1; }
+  .chart .bar { fill: var(--s1); }
+  .chart .bar.mine { fill: var(--s1-dark); }
+  .chart g.hit:hover .bar { fill: var(--s1-dark); }
+  .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin: 2px 0 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .legend i.box { height: 10px; width: 10px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; z-index: 2;
+    padding: 5px 9px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -125%); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .caption { font-size: 12.5px; color: var(--ink-2); margin: 6px 0 0; }
+
+  dl.facts { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 13px; }
+  dl.facts dt { color: var(--ink-2); }
+  dl.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  dl.facts .sep { grid-column: 1 / -1; border-top: 1px solid var(--border); margin: 2px 0; }
+
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .inputs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+  .inputs input, .inputs select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; min-width: 0; }
+  .error { color: var(--critical); }
+  .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--grid); border-top-color: var(--s1); animation: spin .8s linear infinite; margin: 40px auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .note { margin-top: 20px; color: var(--ink-2); font-size: 12px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="search">
+  <form id="search-form"><input id="q" type="search" placeholder="Search an address or city" autocomplete="off" aria-label="Search a place"><button>Go</button></form>
+  <ul id="results"></ul>
+</div>
+
+<aside class="panel" id="panel" aria-live="polite">
+  <div class="hint">
+    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="muted" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <h1>Is solar a good idea here?</h1>
+    <p class="muted">Search for a place or zoom in, then <b>click on a roof</b>. You'll get:</p>
+    <ul><li>a clear verdict and payback time</li><li>electricity, savings and CO₂ per year</li><li>which roof side works best</li>
+      <li>sun by month and through the day</li><li>shading from hills, climate and losses</li></ul>
+  </div>
+</aside>
+
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const fmt = (n, d = 0) => (n == null || !isFinite(n)) ? '–' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LIFETIME = 25, DEGRADATION = 0.005, PANEL_W = 430, PANEL_M2 = 1.95;
+const FACINGS = [['best', 'Best possible'], ['S', 'South'], ['SE', 'South-east'], ['SW', 'South-west'], ['E', 'East'],
+  ['W', 'West'], ['NE', 'North-east'], ['NW', 'North-west'], ['N', 'North'], ['flat', 'Flat roof']];
+
+// Settings: editable in the panel and remembered in this browser
+const setup = Object.assign({ kwp: 5, facing: 'best', tilt: 35, price: 0.30, selfUse: 40, feedIn: 0.08, cost: 1400, co2: 0.38 },
+  JSON.parse(localStorage.getItem('solar-setup') || '{}'));
+const save = () => localStorage.setItem('solar-setup', JSON.stringify(setup));
+
+/* ---------------- map */
+const map = L.map('map', { zoomControl: false }).setView([50.7753, 6.0839], 16);
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+let marker = null, place = null, data = null, request = 0;
+map.on('click', (e) => analyze(e.latlng.lat, e.latlng.lng));
+fetch('/api/config').then((r) => r.json()).then((c) => {
+  L.tileLayer(c.tiles.url, { maxNativeZoom: c.tiles.maxNativeZoom, maxZoom: 21, attribution: c.tiles.attribution }).addTo(map);
+  if (c.labels) L.tileLayer(c.labels, { maxNativeZoom: c.tiles.maxNativeZoom, maxZoom: 21 }).addTo(map);
+  if (c.start) map.setView([c.start[0], c.start[1]], c.start[2] || 16);
+});
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  let body = null;
+  try { body = await res.json(); } catch (e) { /* not JSON */ }
+  if (!res.ok) throw new Error((body && body.error) || 'Something went wrong (' + res.status + ').');
+  return body;
+}
+
+/* ---------------- search */
+$('#search-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = $('#q').value.trim(), ul = $('#results');
+  if (!q) return;
+  ul.innerHTML = '<li class="muted">Searching…</li>';
+  try {
+    const res = await getJSON('/api/search?q=' + encodeURIComponent(q));
+    if (!res.length) { ul.innerHTML = '<li class="muted">Nothing found.</li>'; return; }
+    ul.innerHTML = res.map((r, i) => `<li data-i="${i}">${esc(r.name)}</li>`).join('');
+    ul.querySelectorAll('li').forEach((li) => li.addEventListener('click', () => {
+      const r = res[+li.dataset.i];
+      map.setView([r.lat, r.lon], 19);
+      ul.innerHTML = '';
+      $('#q').value = r.name.split(',')[0];
+    }));
+  } catch (err) { ul.innerHTML = `<li class="muted">${esc(err.message)}</li>`; }
+});
+
+/* ---------------- fetch an analysis */
+async function analyze(lat, lon) {
+  place = { lat, lon };
+  if (marker) marker.setLatLng([lat, lon]); else marker = L.marker([lat, lon]).addTo(map);
+  const mine = ++request;
+  $('#panel').innerHTML = '<div class="spinner" aria-label="Loading"></div><p class="muted" style="text-align:center">Analysing this spot…<br><span class="small">The first look at a new area takes a few seconds; after that it’s instant.</span></p>';
+  const q = new URLSearchParams({ lat, lon, facing: setup.facing, tilt: setup.tilt });
+  try {
+    const d = await getJSON('/api/analyze?' + q);
+    if (mine !== request) return; // a newer click won
+    data = d;
+    render();
+  } catch (err) {
+    if (mine !== request) return;
+    $('#panel').innerHTML = `<h1>Couldn't analyse this spot</h1><p class="error">${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------------- money */
+function economics(kwhPerKwp) {
+  const kwh = kwhPerKwp * setup.kwp;
+  const value = (setup.selfUse / 100) * setup.price + (1 - setup.selfUse / 100) * setup.feedIn; // € per kWh
+  const cost = setup.cost * setup.kwp;
+  let cum = 0, payback = Infinity, total = 0;
+  for (let y = 0; y < LIFETIME; y++) {
+    const s = kwh * Math.pow(1 - DEGRADATION, y) * value;
+    if (payback === Infinity && cum + s >= cost) payback = y + (cost - cum) / s;
+    cum += s; total += s;
+  }
+  return { kwh, savings: kwh * value, cost, payback, profit: total - cost, co2: kwh * setup.co2 / 1000 };
+}
+
+function dirName(az) { // PVGIS azimuth: 0 = south, -90 = east, 90 = west
+  return ['south', 'south-west', 'west', 'north-west', 'north', 'north-east', 'east', 'south-east'][((Math.round(az / 45) % 8) + 8) % 8];
+}
+
+/* ---------------- render */
+function render() {
+  const d = data, m = d.main;
+  const e = economics(m.kwh);
+  const ratio = m.kwh / d.best.kwh;
+  const pays = e.payback === Infinity ? `It would not pay back within ${LIFETIME} years.` : `Pays for itself in about ${fmt(e.payback, e.payback < 10 ? 1 : 0)} years.`;
+  let v;
+  if (m.kwh >= 900 && e.payback <= 10) v = ['good', '✓', 'Good place for solar', pays];
+  else if (m.kwh >= 650 && e.payback <= 15) v = ['ok', '!', 'Worth considering', m.kwh < 900 ? `${pays} The panels get less sun than ideal.` : `${pays} That's slower than usual.`];
+  else v = ['bad', '✕', 'Probably not worth it', m.kwh < 650 ? `Too little sun reaches the panels. ${pays}` : pays];
+
+  const best = d.directions.slice().sort((a, b) => b.kwh - a.kwh)[0];
+  let tip = '';
+  if (setup.facing !== 'best' && ratio < 0.9) {
+    tip = `<div class="tipbox">This roof gets <b>${fmt(ratio * 100)}%</b> of what the best angle here would give
+      (${fmt(d.best.tilt)}° facing ${dirName(d.best.azimuth)}). ${best && best.key !== setup.facing ? `A ${best.label.toLowerCase()}-facing roof would produce ${fmt((best.kwh / m.kwh - 1) * 100)}% more.` : ''}</div>`;
+  }
+  const addr = d.place.address ? d.place.address.split(',').slice(0, 3).join(',') : 'Selected spot';
+  const panels = Math.ceil(setup.kwp * 1000 / PANEL_W);
+
+  $('#panel').innerHTML = `
+    <h1>${esc(addr)}</h1>
+    <div class="muted small">${fmt(place.lat, 5)}, ${fmt(place.lon, 5)}${d.place.elevation != null ? ` · ${fmt(d.place.elevation)} m above sea level` : ''}</div>
+    <div class="verdict ${v[0]}"><span class="icon" aria-hidden="true">${v[1]}</span><div><b>${v[2]}</b><span class="small">${v[3]}</span></div></div>
+    ${tip}
+    <div class="figures">
+      ${fig('Electricity per year', fmt(e.kwh), 'kWh')}
+      ${fig('Savings per year', '€' + fmt(e.savings))}
+      ${fig('Payback time', e.payback === Infinity ? 'Never' : fmt(e.payback, 1), e.payback === Infinity ? '' : 'years')}
+      ${fig('Installation cost', '€' + fmt(e.cost))}
+      ${fig(`Profit over ${LIFETIME} years`, (e.profit < 0 ? '−€' : '€') + fmt(Math.abs(e.profit)))}
+      ${fig('CO₂ avoided per year', fmt(e.co2, 1), 't')}
+    </div>
+    <p class="caption">${fmt(setup.kwp, setup.kwp % 1 ? 1 : 0)} kWp ≈ ${panels} panels of ${PANEL_W} W, about ${fmt(panels * PANEL_M2)} m² of roof.
+      ${fmt(m.kwh)} kWh per kWp a year${setup.facing === 'best' ? ` at the best angle: ${fmt(m.tilt)}° tilt, facing ${dirName(m.azimuth)}` : ''}.</p>
+
+    <h2>Electricity by month</h2>
+    <div class="chart" id="c-month"></div>
+
+    <h2>Which roof side is best</h2>
+    <div class="chart" id="c-dir"></div>
+    <p class="caption">Electricity per year from your ${fmt(setup.kwp, setup.kwp % 1 ? 1 : 0)} kWp at ${fmt(d.direction_tilt)}° tilt (flat = lying flat).
+      ${['best', 'flat'].includes(setup.facing) ? '' : 'The highlighted bar is your roof.'}</p>
+
+    ${m.daily ? `<h2>Electricity through the day</h2>
+    <div class="legend"><span><i style="background:${css('--s1')}"></i>June</span><span><i style="background:${css('--s2')}"></i>December</span></div>
+    <div class="chart" id="c-day"></div>
+    <p class="caption">Average power from your panels (kW) by sun time, where 12:00 is when the sun is highest.</p>` : ''}
+
+    ${d.horizon ? `<h2>Hills and horizon</h2>
+    <div class="legend"><span><i class="box" style="background:${css('--terrain')}"></i>Terrain</span><span><i style="background:${css('--s1')}"></i>Sun path in June</span><span><i style="background:${css('--s2')}"></i>Sun path in December</span></div>
+    <div class="chart" id="c-hor"></div>
+    <p class="caption" id="hor-text"></p>` : ''}
+
+    <h2>Climate and losses</h2>
+    <dl class="facts">${factsHTML(d)}</dl>
+
+    <h2>Your setup</h2>
+    <form class="inputs" id="setup" onsubmit="return false">
+      <label>System size (kWp)<input name="kwp" type="number" min="0.5" max="1000" step="0.5" value="${setup.kwp}"></label>
+      <label>Roof faces<select name="facing">${FACINGS.map(([k, l]) => `<option value="${k}" ${k === setup.facing ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label ${setup.facing === 'flat' ? 'hidden' : ''}>Roof tilt (°)<input name="tilt" type="number" min="0" max="90" value="${setup.tilt}"></label>
+      <label>Electricity price (€/kWh)<input name="price" type="number" min="0" step="0.01" value="${setup.price}"></label>
+      <label>Used at home (%)<input name="selfUse" type="number" min="0" max="100" step="5" value="${setup.selfUse}"></label>
+      <label>Feed-in tariff (€/kWh)<input name="feedIn" type="number" min="0" step="0.01" value="${setup.feedIn}"></label>
+      <label>Cost per kWp (€)<input name="cost" type="number" min="0" step="50" value="${setup.cost}"></label>
+      <label>Grid CO₂ (kg/kWh)<input name="co2" type="number" min="0" step="0.01" value="${setup.co2}"></label>
+    </form>
+    <p class="note">Sun data: ${esc(d.source)}, from PVGIS (EU Joint Research Centre), simulated with pvlib; includes shading from hills and mountains,
+      but not from nearby trees or buildings: check those on the satellite view. Money: electricity you use at home saves the
+      electricity price, the rest earns the feed-in tariff; panels lose ${DEGRADATION * 100}% a year; no subsidies, loans or
+      maintenance included. "Best possible" uses the ideal tilt and direction, and the roof-side comparison uses the tilt above.</p>`;
+
+  drawMonthly(d, setup.kwp);
+  drawDirections(d);
+  if (m.daily) drawDaily(m.daily);
+  if (d.horizon) drawHorizon(d.horizon);
+
+  $('#setup').addEventListener('change', (ev) => {
+    const f = ev.target.name;
+    if (!f) return;
+    setup[f] = f === 'facing' ? ev.target.value : Number(ev.target.value);
+    save();
+    if (f === 'facing' || f === 'tilt') analyze(place.lat, place.lon); else render();
+  });
+}
+
+const fig = (label, value, unit = '') => `<div class="fig"><div class="label">${label}</div><div class="value">${value}${unit ? `<span class="unit">${unit}</span>` : ''}</div></div>`;
+
+function factsHTML(d) {
+  const m = d.main, c = d.climate, L = m.losses, rows = [];
+  rows.push(['Sunlight reaching the panels', `${fmt(m.sun_kwh_m2)} kWh/m² a year`]);
+  if (c && c.monthly_temp.every((t) => t != null)) {
+    const t = c.monthly_temp, yr = t.reduce((a, b) => a + b, 0) / 12;
+    const hot = t.indexOf(Math.max(...t)), cold = t.indexOf(Math.min(...t));
+    rows.push(['Average temperature', `${fmt(yr, 1)} °C`]);
+    rows.push(['Warmest / coldest month', `${MONTHS[hot]} ${fmt(t[hot], 1)} °C / ${MONTHS[cold]} ${fmt(t[cold], 1)} °C`]);
+  }
+  if (c && c.sunshine_variation_pct != null) rows.push(['Sunshine, good vs bad years', `±${fmt(c.sunshine_variation_pct, 1)}%`]);
+  rows.push(['Best month / worst month', (() => { const x = m.monthly, hi = x.indexOf(Math.max(...x)), lo = x.indexOf(Math.min(...x));
+    return `${MONTHS[hi]} ${fmt(x[hi] * setup.kwp)} / ${MONTHS[lo]} ${fmt(x[lo] * setup.kwp)} kWh`; })()]);
+  rows.push(['sep']);
+  rows.push(['Loss: sun hitting at an angle', `${fmt(L.angle, 1)}%`]);
+  rows.push(['Loss: heat and weak light', `${fmt(L.temperature, 1)}%`]);
+  rows.push(['Gain/loss: light colour (spectrum)', `${L.spectrum > 0 ? '+' : ''}${fmt(L.spectrum, 1)}%`]);
+  rows.push(['Loss: cables, inverter, dirt', `${fmt(L.system, 1)}%`]);
+  rows.push(['Total losses', `<b>${fmt(L.total, 1)}%</b>`]);
+  return rows.map((r) => r[0] === 'sep' ? '<div class="sep"></div>' : `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+}
+
+/* ---------------- charts (plain SVG) */
+function niceMax(max) {
+  const p = Math.pow(10, Math.floor(Math.log10(max || 1))), r = (max || 1) / p;
+  const step = (r <= 2 ? 0.5 : r <= 5 ? 1 : 2) * p;
+  return { top: Math.ceil((max || 1) / step) * step, step };
+}
+function yAxis(W, ml, mt, ph, top, step, unitFmt = (v) => fmt(v)) {
+  let s = '';
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    const y = mt + ph - (v / top) * ph;
+    s += `<line class="gridline" x1="${ml}" x2="${W}" y1="${y}" y2="${y}"/><text class="tick" x="${ml - 6}" y="${y + 3}" text-anchor="end">${unitFmt(v)}</text>`;
+  }
+  return s;
+}
+function roundedTop(x, y, w, h, base) {
+  const r = Math.min(4, h, w / 2);
+  return h <= 0 ? '' : `M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${base} Z`;
+}
+function attachTip(el, items, html) { // items: [ [element, index] ]
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.hidden = true; el.appendChild(tip);
+  items.forEach(([node, i]) => {
+    node.addEventListener('mousemove', (e) => {
+      const b = el.getBoundingClientRect();
+      tip.innerHTML = html(i); tip.hidden = false;
+      tip.style.left = (e.clientX - b.left) + 'px'; tip.style.top = (e.clientY - b.top) + 'px';
+    });
+    node.addEventListener('mouseleave', () => { tip.hidden = true; });
+  });
+}
+
+function drawMonthly(d, kwp) {
+  const vals = d.main.monthly.map((v) => v * kwp);
+  const temps = d.climate ? d.climate.monthly_temp : null;
+  const W = 400, H = 160, ml = 36, mt = 8, mb = 18, ph = H - mt - mb, band = (W - ml) / 12, bw = Math.min(20, band - 6);
+  const { top, step } = niceMax(Math.max(...vals));
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Electricity each month, kWh">` + yAxis(W, ml, mt, ph, top, step);
+  vals.forEach((v, i) => {
+    const h = (v / top) * ph, x = ml + i * band + (band - bw) / 2;
+    s += `<g class="hit" data-i="${i}"><rect x="${ml + i * band}" y="${mt}" width="${band}" height="${ph}" fill="transparent"/>
+      <path class="bar" d="${roundedTop(x, mt + ph - h, bw, h, mt + ph)}"/>
+      <text class="tick" x="${ml + i * band + band / 2}" y="${H - 4}" text-anchor="middle">${MONTHS[i][0]}</text></g>`;
+  });
+  s += `<line class="baseline" x1="${ml}" x2="${W}" y1="${mt + ph}" y2="${mt + ph}"/></svg>`;
+  const el = $('#c-month'); el.innerHTML = s;
+  attachTip(el, [...el.querySelectorAll('g.hit')].map((g) => [g, +g.dataset.i]),
+    (i) => `${MONTHS[i]}: <b>${fmt(vals[i])} kWh</b>${temps && temps[i] != null ? ` · avg ${fmt(temps[i], 1)} °C` : ''}`);
+}
+
+function drawDirections(d) {
+  const rows = d.directions.map((r) => ({ ...r, kwh: r.kwh * setup.kwp }));
+  const W = 400, rowH = 22, ml = 78, mr = 62, H = rows.length * rowH + 4, pw = W - ml - mr, bh = 14;
+  const max = Math.max(...rows.map((r) => r.kwh)) || 1;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Electricity per year by roof direction">`;
+  rows.forEach((r, i) => {
+    const y = 2 + i * rowH + (rowH - bh) / 2, w = (r.kwh / max) * pw, mine = r.key === setup.facing;
+    const rr = Math.min(4, w);
+    s += `<g class="hit" data-i="${i}"><rect x="0" y="${2 + i * rowH}" width="${W}" height="${rowH}" fill="transparent"/>
+      <text class="label" x="${ml - 8}" y="${y + bh / 2 + 4}" text-anchor="end" ${mine ? 'font-weight="700"' : ''}>${r.label}</text>
+      <path class="bar ${mine ? 'mine' : ''}" d="M${ml},${y} H${ml + w - rr} Q${ml + w},${y} ${ml + w},${y + rr} V${y + bh - rr} Q${ml + w},${y + bh} ${ml + w - rr},${y + bh} H${ml} Z"/>
+      <text class="label" x="${ml + w + 6}" y="${y + bh / 2 + 4}">${fmt(r.kwh)}</text></g>`;
+  });
+  s += `<line class="baseline" x1="${ml}" x2="${ml}" y1="0" y2="${H}"/></svg>`;
+  const el = $('#c-dir'); el.innerHTML = s;
+  attachTip(el, [...el.querySelectorAll('g.hit')].map((g) => [g, +g.dataset.i]),
+    (i) => `${rows[i].label}: <b>${fmt(rows[i].kwh)} kWh/year</b> · ${fmt(rows[i].kwh / max * 100)}% of the best side`);
+}
+
+function drawDaily(daily) {
+  const kw = (arr) => arr.map((v) => v * setup.kwp / 1000); // W per kWp -> kW for this system, already in sun time
+  const series = [[kw(daily['6']), css('--s1'), 'June'], [kw(daily['12']), css('--s2'), 'December']];
+  const W = 400, H = 150, ml = 36, mt = 8, mb = 18, ph = H - mt - mb, pw = W - ml - 8;
+  const { top, step } = niceMax(Math.max(...series.flatMap((s) => s[0])));
+  const x = (h) => ml + (h / 23) * pw, y = (v) => mt + ph - (v / top) * ph;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average power through the day">` + yAxis(W, ml, mt, ph, top, step, (v) => fmt(v, top < 3 ? 1 : 0));
+  [0, 3, 6, 9, 12, 15, 18, 21].forEach((h) => { s += `<text class="tick" x="${x(h)}" y="${H - 4}" text-anchor="middle">${String(h).padStart(2, '0')}:00</text>`; });
+  series.forEach(([vals, color]) => {
+    s += `<path class="line" stroke="${color}" d="${vals.map((v, h) => `${h ? 'L' : 'M'}${x(h)},${y(v)}`).join(' ')}"/>`;
+  });
+  s += `<line class="baseline" x1="${ml}" x2="${W - 8}" y1="${mt + ph}" y2="${mt + ph}"/>`;
+  for (let h = 0; h < 24; h++) s += `<rect class="hr" data-i="${h}" x="${x(h) - pw / 46}" y="${mt}" width="${pw / 23}" height="${ph}" fill="transparent"/>`;
+  const el = $('#c-day'); el.innerHTML = s + '</svg>';
+  attachTip(el, [...el.querySelectorAll('rect.hr')].map((r) => [r, +r.dataset.i]),
+    (h) => `${String(h).padStart(2, '0')}:00 · June <b>${fmt(series[0][0][h], 2)}</b> · Dec <b>${fmt(series[1][0][h], 2)}</b> kW`);
+}
+
+function drawHorizon(hz) {
+  const W = 400, H = 150, ml = 30, mt = 8, mb = 18, ph = H - mt - mb, pw = W - ml - 8;
+  const maxAlt = Math.max(70, ...hz.summer.map((p) => p[1]));
+  const top = Math.ceil(maxAlt / 15) * 15;
+  // PVGIS azimuth: 0 = south, -90 = east, 90 = west; draw from north (east) to north (west)
+  const x = (a) => ml + ((a + 180) / 360) * pw, y = (v) => mt + ph - (Math.max(0, v) / top) * ph;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Horizon height and sun path">` + yAxis(W, ml, mt, ph, top, 15, (v) => v + '°');
+  const terrain = hz.terrain;
+  s += `<path fill="${css('--terrain')}" d="M${x(terrain[0][0])},${y(0)} ${terrain.map((p) => `L${x(p[0])},${y(p[1])}`).join(' ')} L${x(terrain[terrain.length - 1][0])},${y(0)} Z"/>`;
+  [[hz.summer, css('--s1')], [hz.winter, css('--s2')]].forEach(([pts, color]) => {
+    const up = pts.filter((p) => p[1] > 0);
+    if (up.length) s += `<path class="line" stroke="${color}" d="${up.map((p, i) => `${i ? 'L' : 'M'}${x(p[0])},${y(p[1])}`).join(' ')}"/>`;
+  });
+  [[-180, 'N'], [-90, 'E'], [0, 'S'], [90, 'W'], [180, 'N']].forEach(([a, l]) => { s += `<text class="tick" x="${x(a)}" y="${H - 4}" text-anchor="middle">${l}</text>`; });
+  s += `<line class="baseline" x1="${ml}" x2="${W - 8}" y1="${mt + ph}" y2="${mt + ph}"/></svg>`;
+  $('#c-hor').innerHTML = s;
+
+  // How much of the sun's daytime path is behind the terrain?
+  const terrainAt = (a) => { let best = terrain[0]; terrain.forEach((p) => { if (Math.abs(p[0] - a) < Math.abs(best[0] - a)) best = p; }); return best[1]; };
+  const blocked = (pts) => { const up = pts.filter((p) => p[1] > 0); return up.length ? up.filter((p) => p[1] < terrainAt(p[0])).length / up.length : 0; };
+  const maxT = Math.max(...terrain.map((p) => p[1])), bw = blocked(hz.winter), bs = blocked(hz.summer);
+  let text;
+  if (maxT < 3) text = 'The horizon is open: hills don\'t block the sun here.';
+  else if (bw < 0.05 && bs < 0.05) text = `Hills rise to ${fmt(maxT)}° but hardly block the sun.`;
+  else text = `Hills block the sun for about ${fmt(bw * 100)}% of a December day and ${fmt(bs * 100)}% of a June day (already counted in the figures above).`;
+  $('#hor-text').textContent = text;
+}
+</script>
+</body>
+</html>
