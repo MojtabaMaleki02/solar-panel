@@ -1,0 +1,9 @@
+{
+  "$schema": "schema/system.schema.json",
+  "panel_watt": 430,
+  "panel_area_m2": 1.95,
+  "usable_share_pct": 80,
+  "lifetime_years": 25,
+  "degradation_pct": 0.5,
+  "system_losses_pct": 14
+}

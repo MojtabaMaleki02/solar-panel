@@ -1,0 +1,12 @@
+{
+  "$schema": "schema/defaults.schema.json",
+  "source": "Typical values for Germany; check them before going live.",
+  "currency": "EUR",
+  "electricity_price": 0.30,
+  "electricity_price_rise_pct": 0.0,
+  "feed_in_tariff": 0.08,
+  "self_use_pct": 40,
+  "installation_cost_per_kwp": 1400,
+  "maintenance_pct": 1.0,
+  "grid_co2_kg_per_kwh": 0.38
+}

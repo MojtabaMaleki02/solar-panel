@@ -1,0 +1,4 @@
+{
+  "$schema": "../schema/country.schema.json",
+  "name": "Germany"
+}

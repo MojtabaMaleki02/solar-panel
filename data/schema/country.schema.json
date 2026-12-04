@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Country prices",
+  "description": "One country. The file name is its ISO 3166 two-letter code, e.g. NL.json. Any price left out comes from defaults.json.",
+  "$ref": "prices.schema.json",
+  "properties": {
+    "name": { "type": "string", "description": "Country name shown to users." }
+  },
+  "required": ["name"],
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Default prices",
+  "description": "Prices used everywhere unless a country file sets its own value. Every price must be given.",
+  "$ref": "prices.schema.json",
+  "required": ["currency", "electricity_price", "electricity_price_rise_pct", "feed_in_tariff", "self_use_pct",
+               "installation_cost_per_kwp", "maintenance_pct", "grid_co2_kg_per_kwh"],
+  "unevaluatedProperties": false
+}

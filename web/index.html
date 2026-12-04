@@ -146,9 +146,9 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const FACINGS = [['best', 'Best possible'], ['S', 'South'], ['SE', 'South-east'], ['SW', 'South-west'], ['E', 'East'],
   ['W', 'West'], ['NE', 'North-east'], ['NW', 'North-west'], ['N', 'North'], ['flat', 'Flat roof']];
 
-// Prices and assumptions come from settings.toml on the server (per country). What the user changes
+// Prices and assumptions come from the JSON files in data/ on the server (per country). What the user changes
 // by hand is remembered in this browser: their roof choices in `prefs`, changed prices in `overrides`.
-const FIELDS = { // input name -> setting name in settings.toml
+const FIELDS = { // input name -> setting name in data/*.json
   price: 'electricity_price', rise: 'electricity_price_rise_pct', feedIn: 'feed_in_tariff', selfUse: 'self_use_pct',
   cost: 'installation_cost_per_kwp', maint: 'maintenance_pct', co2: 'grid_co2_kg_per_kwh', usable: 'usable_share_pct' };
 const FIELD_LABELS = { price: 'electricity price', rise: 'price rise', feedIn: 'feed-in tariff', selfUse: 'share used at home',

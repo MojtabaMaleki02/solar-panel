@@ -29,18 +29,27 @@ No API keys are needed.
 
 ## Changing prices and assumptions
 
-Everything the money and the verdict depend on is in **`settings.toml`**, with a comment on every line:
+Everything the money and the verdict depend on is in the **`data/`** folder, as JSON files:
 
-- **Prices:** electricity price and its yearly rise, feed-in tariff, share used at home, installation cost per kWp, maintenance, grid CO₂, currency.
-- **Countries:** any price can be set per country, e.g. `[countries.NL]`. The app picks the country from where the user clicks (from the address lookup). Countries without a section use `[defaults]`, and the page tells the user so.
-- **System:** panel power and size, usable share of a drawn surface, lifetime, yearly degradation, system losses.
-- **Verdict:** the yield and payback limits for "Good place for solar" and "Worth considering".
+```
+data/
+  defaults.json         prices used everywhere unless a country sets its own
+  countries/DE.json     one file per country, named by its ISO 3166 code
+  system.json           panel power and size, usable share of a drawn surface, lifetime, degradation, losses
+  verdict.json          yield and payback limits for "Good place for solar" and "Worth considering"
+  schema/               the rules for each file: what each value means, its unit and allowed range
+```
 
-Edit and save: the running app uses the new values within a second, without a restart. Mistakes (a misspelt name, an impossible value, a missing quote) are caught; the app keeps the last good settings and `/healthz` says what is wrong and where. Run `pytest tests/test_settings.py` to check a file before deploying it.
+- **Prices:** electricity price and its yearly rise, feed-in tariff, share used at home, installation cost per kWp, maintenance, grid CO₂, currency. Any file with prices can also carry `source` (where the numbers come from) and `updated` (`YYYY-MM-DD`, when they were last checked); these are for people and are not used in calculations.
+- **Countries:** to add one, create `data/countries/NL.json` with `"name"` and only the prices that differ from `defaults.json`. The app picks the country from where the user clicks (from the address lookup). Countries without a file use `defaults.json`, and the page tells the user so.
 
-To use a settings file elsewhere (for example a mounted volume in Docker), set `SOLAR_SETTINGS_FILE=/path/to/settings.toml`.
+Each file names its schema in `"$schema"`, so VS Code and other editors show what each value means on hover, suggest names as you type and underline mistakes. The app checks every file against the same schemas.
 
-Users can still change prices in the page for their own calculation; their changes stay in their browser and a **Reset** link brings back the values from `settings.toml`.
+Edit and save: the running app uses the new values within a second, without a restart, and picks up new country files too. Mistakes (a misspelt name, an impossible value, a missing comma) are caught; the app keeps the last good settings and `/healthz` says what is wrong and in which file. Run `pytest tests/test_settings.py` to check the files before deploying them.
+
+To use a data folder elsewhere (for example a mounted volume in Docker), set `SOLAR_DATA_DIR=/path/to/data`.
+
+Users can still change prices in the page for their own calculation; their changes stay in their browser and a **Reset** link brings back the values from `data/`.
 
 ## How it works
 
@@ -51,7 +60,7 @@ Users can still change prices in the page for their own calculation; their chang
 
    Everything is cached on disk (`.cache/`, 180 days), so later clicks nearby are instant and PVGIS is not asked again.
 2. The server simulates the panels hour by hour with [pvlib](https://pvlib-python.readthedocs.io/), following the PVGIS method: Perez sky model, Martin–Ruiz reflection losses, First Solar spectral correction, Faiman module temperature, Huld efficiency model for crystalline silicon, and 14% system losses (cables, inverter, dirt). It finds the best tilt and direction and compares all roof directions.
-3. The browser calculates the money year by year from the prices in `settings.toml` for that country (or the user's own changes): system size or drawn surface, electricity price and its yearly rise, share used at home, feed-in tariff, cost per kWp, maintenance and insurance as a yearly share of the cost, grid CO₂. Changing them in the page is instant. Panels lose 0.5% a year over 25 years. Results: installation cost, first-year savings, sales, maintenance and net income, 25-year income, profit, return on investment, the cost per kWh of the solar electricity, and the payback year. Subsidies, loans, taxes and discounting are not included.
+3. The browser calculates the money year by year from the prices in `data/` for that country (or the user's own changes): system size or drawn surface, electricity price and its yearly rise, share used at home, feed-in tariff, cost per kWp, maintenance and insurance as a yearly share of the cost, grid CO₂. Changing them in the page is instant. Panels lose 0.5% a year over 25 years. Results: installation cost, first-year savings, sales, maintenance and net income, 25-year income, profit, return on investment, the cost per kWh of the solar electricity, and the payback year. Subsidies, loans, taxes and discounting are not included.
 
 ## Accuracy
 
@@ -75,7 +84,7 @@ All optional, as environment variables:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SOLAR_SETTINGS_FILE` | `settings.toml` | Prices and assumptions (see above) |
+| `SOLAR_DATA_DIR` | `data` | Prices and assumptions (see above) |
 | `SOLAR_CACHE_DIR` | `.cache` | Where downloaded data is cached |
 | `SOLAR_CACHE_DAYS` | `180` | How long cached data is kept |
 | `SOLAR_TILE_URL`, `SOLAR_TILE_ATTRIBUTION`, `SOLAR_TILE_MAX_NATIVE_ZOOM` | Esri World Imagery | Satellite map tiles |
@@ -102,4 +111,4 @@ All optional, as environment variables:
 
 Tests run offline from recorded PVGIS answers in `tests/fixtures/`. The API is documented at `/api/docs` while the app runs.
 
-Code: `settings.toml` (prices and assumptions), `app/settings.py` (reads and checks them), `app/model.py` (yield model), `app/analysis.py` (puts one analysis together), `app/sources.py` (PVGIS and geocoder, with caching and limits), `app/main.py` (web API), `web/index.html` (the page).
+Code: `data/` (prices and assumptions, with their schemas), `app/settings.py` (reads and checks them), `app/model.py` (yield model), `app/analysis.py` (puts one analysis together), `app/sources.py` (PVGIS and geocoder, with caching and limits), `app/main.py` (web API), `web/index.html` (the page).

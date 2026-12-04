@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verdict",
+  "description": "When a spot counts as \"Good place for solar\" or \"Worth considering\". Yield is kWh per kWp of panels per year. The \"ok\" limits must be looser than the \"good\" ones.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "good_min_yield": { "type": "number", "minimum": 0, "maximum": 5000, "description": "Lowest yield (kWh/kWp a year) for \"Good place for solar\"." },
+    "good_max_payback_years": { "type": "number", "minimum": 0, "maximum": 100, "description": "Longest payback (years) for \"Good place for solar\"." },
+    "ok_min_yield": { "type": "number", "minimum": 0, "maximum": 5000, "description": "Lowest yield (kWh/kWp a year) for \"Worth considering\"." },
+    "ok_max_payback_years": { "type": "number", "minimum": 0, "maximum": 100, "description": "Longest payback (years) for \"Worth considering\"." }
+  },
+  "required": ["good_min_yield", "good_max_payback_years", "ok_min_yield", "ok_max_payback_years"],
+  "additionalProperties": false
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "schema/verdict.schema.json",
+  "good_min_yield": 900,
+  "good_max_payback_years": 10,
+  "ok_min_yield": 650,
+  "ok_max_payback_years": 15
+}

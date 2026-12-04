@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import pvlib
 
-SYSTEM_LOSS = 0.14      # default; the app passes the value from settings.toml
+SYSTEM_LOSS = 0.14      # default; the app passes the value from data/system.json
 ALBEDO = 0.2
 FAIMAN_U0, FAIMAN_U1 = 26.9, 6.2   # PVGIS coefficients for free-standing / rack-mounted c-Si
 PDC0 = 1000.0           # W, i.e. 1 kWp
