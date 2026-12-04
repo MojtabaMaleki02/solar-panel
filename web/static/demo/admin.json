@@ -1,0 +1,395 @@
+{
+ "conversations": [
+  {
+   "id": "c1",
+   "name": "Thomas Krüger",
+   "city": "Cologne",
+   "topic": "Wants a quote with battery and wallbox",
+   "type": "Sales",
+   "status": "Needs a person",
+   "time": "10 min ago",
+   "value": 21400,
+   "summary": "Owns a detached house in Cologne, south roof about 45 m². Drives an electric car, wants a battery and wallbox. Used the solar check: 9.6 kWp, pays back in 9.4 years. Asked for a discount when ordering both. Ready to book a survey this week.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "Hi, I checked my roof, it says 9.6 kWp. I also have an electric car."
+    },
+    {
+     "from": "ai",
+     "text": "Nice result! With an electric car, a Charge 11 wallbox in solar mode would raise the share of power you use yourself from about 35% to 60%. Shall I add it to your quote?"
+    },
+    {
+     "from": "customer",
+     "text": "Yes, and a battery. Is there a discount if I order both?"
+    },
+    {
+     "from": "ai",
+     "text": "I can't give discounts myself, but I can ask an advisor. I've added the Vault 10 and Charge 11 to your quote (€21,400 in total)."
+    }
+   ],
+   "intent": "buy",
+   "lead_score": 88,
+   "next_step": "Call today: offer a combined battery + wallbox price and a survey this week.",
+   "urgency": "high"
+  },
+  {
+   "id": "c2",
+   "name": "Sofia Romano",
+   "city": "Düsseldorf",
+   "topic": "Inverter error E-31",
+   "type": "Support",
+   "status": "Needs a person",
+   "time": "35 min ago",
+   "summary": "Existing customer (SL-25502). Inverter shows E-31 (insulation fault) since this morning, system not producing. The assistant ran the remote check: one panel string reports low resistance. Needs a technician visit; customer is home Thursday and Friday.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "My inverter shows E-31 and nothing is produced."
+    },
+    {
+     "from": "ai",
+     "text": "E-31 is an insulation fault. I checked your system remotely: string 2 shows low resistance, which needs a technician. I'm handing you to our support team now."
+    }
+   ],
+   "intent": "support",
+   "lead_score": 0,
+   "next_step": "Book a technician (Thu/Fri); insulation fault, system off.",
+   "urgency": "high"
+  },
+  {
+   "id": "c3",
+   "name": "Lukas Weber",
+   "city": "Aachen",
+   "topic": "How long does installation take?",
+   "type": "Sales",
+   "status": "Resolved by AI",
+   "time": "1 h ago",
+   "summary": "Asked about installation steps and timeline. Booked a roof survey for Tue 9 Dec, 9–12.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "How long does installation take?"
+    },
+    {
+     "from": "ai",
+     "text": "Usually 4–8 weeks from first contact to switch-on; the work on the roof takes 1–2 days."
+    },
+    {
+     "from": "customer",
+     "text": "Ok, can someone look at my roof?"
+    },
+    {
+     "from": "ai",
+     "text": "Sure, booked: Tue 9 Dec, 9–12. You'll get a confirmation email."
+    }
+   ],
+   "intent": "buy",
+   "lead_score": 64,
+   "next_step": "Survey booked Tue 9 Dec; send the prep checklist.",
+   "urgency": "normal"
+  },
+  {
+   "id": "c4",
+   "name": "Anna Becker",
+   "city": "Aachen",
+   "topic": "App shows no data",
+   "type": "Support",
+   "status": "Open",
+   "time": "3 days ago",
+   "summary": "Existing customer. App shows 0 kWh since 29 Nov; inverter display is normal. Wi-Fi upload stopped. Ticket T-1077 opened; support offered a remote reconnect.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "Since Sunday the app shows 0 kWh."
+    },
+    {
+     "from": "ai",
+     "text": "Your inverter reports normally, but the data upload stopped on 29 Nov, usually a Wi-Fi problem. I've opened ticket T-1077."
+    }
+   ],
+   "intent": "support",
+   "lead_score": 0,
+   "next_step": "Reconnect the inverter Wi-Fi remotely, then close T-1077.",
+   "urgency": "normal"
+  },
+  {
+   "id": "c5",
+   "name": "Peter Hansen",
+   "city": "Bonn",
+   "topic": "Subsidies for heat pump + solar",
+   "type": "Sales",
+   "status": "Resolved by AI",
+   "time": "Yesterday",
+   "summary": "Asked which subsidies apply to a heat pump with solar. Sent the financing guide; interested in monthly payments over 15 years.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "Are there subsidies if I add a heat pump?"
+    },
+    {
+     "from": "ai",
+     "text": "Yes, support depends on your region. I've sent you our financing guide; your advisor checks the details in the survey."
+    }
+   ],
+   "intent": "buy",
+   "lead_score": 57,
+   "next_step": "Send a 15-year financing example with heat pump.",
+   "urgency": "normal"
+  },
+  {
+   "id": "c6",
+   "name": "Visitor #4821",
+   "city": "Unknown",
+   "topic": "Do you install on boats?",
+   "type": "Other",
+   "status": "Unanswered",
+   "time": "Yesterday",
+   "summary": "Asked about solar on boats. Not covered by the documents; the assistant offered a handover, which the visitor did not take.",
+   "messages": [
+    {
+     "from": "customer",
+     "text": "Do you install on boats?"
+    },
+    {
+     "from": "ai",
+     "text": "I couldn't find that in our documents, and I'd rather not guess. Shall I ask a solar advisor to answer you?"
+    }
+   ],
+   "intent": "info",
+   "lead_score": 5,
+   "next_step": "No follow-up; add an answer about boats to the knowledge base.",
+   "urgency": "low"
+  }
+ ],
+ "leads": [
+  {
+   "id": "L-801",
+   "name": "Thomas Krüger",
+   "city": "Cologne",
+   "kwp": 9.6,
+   "value": 21400,
+   "stage": "new",
+   "source": "Assistant",
+   "date": "2026-12-04"
+  },
+  {
+   "id": "L-798",
+   "name": "Mia Schulz",
+   "city": "Aachen",
+   "kwp": 5.2,
+   "value": 7540,
+   "stage": "new",
+   "source": "Solar check",
+   "date": "2026-12-03"
+  },
+  {
+   "id": "L-795",
+   "name": "Lukas Weber",
+   "city": "Aachen",
+   "kwp": 6.4,
+   "value": 9280,
+   "stage": "survey",
+   "source": "Assistant",
+   "date": "2026-12-04"
+  },
+  {
+   "id": "L-790",
+   "name": "Elif Yilmaz",
+   "city": "Düren",
+   "kwp": 8.0,
+   "value": 18090,
+   "stage": "survey",
+   "source": "Referral",
+   "date": "2026-12-01"
+  },
+  {
+   "id": "L-782",
+   "name": "Peter Hansen",
+   "city": "Bonn",
+   "kwp": 10.4,
+   "value": 27880,
+   "stage": "offer",
+   "source": "Assistant",
+   "date": "2026-11-27"
+  },
+  {
+   "id": "L-779",
+   "name": "Clara Neumann",
+   "city": "Eschweiler",
+   "kwp": 4.8,
+   "value": 6190,
+   "stage": "offer",
+   "source": "Website",
+   "date": "2026-11-25"
+  },
+  {
+   "id": "L-770",
+   "name": "Jan de Vries",
+   "city": "Vaals",
+   "kwp": 7.2,
+   "value": 10440,
+   "stage": "won",
+   "source": "Solar check",
+   "date": "2026-11-18"
+  },
+  {
+   "id": "L-766",
+   "name": "Hannah Vogel",
+   "city": "Stolberg",
+   "kwp": 6.0,
+   "value": 14190,
+   "stage": "won",
+   "source": "Assistant",
+   "date": "2026-11-15"
+  }
+ ],
+ "insights": {
+  "conversations_7d": 1284,
+  "resolved_by_ai_pct": 81,
+  "handover_pct": 14,
+  "unanswered_pct": 5,
+  "surveys_booked_7d": 46,
+  "quotes_7d": 132,
+  "revenue_influenced_7d": 214500,
+  "csat": 4.6,
+  "daily": [
+   148,
+   162,
+   171,
+   189,
+   205,
+   196,
+   213
+  ],
+  "topics": [
+   {
+    "name": "Payback and savings",
+    "count": 312
+   },
+   {
+    "name": "Batteries",
+    "count": 241
+   },
+   {
+    "name": "Installation process",
+    "count": 198
+   },
+   {
+    "name": "Financing",
+    "count": 164
+   },
+   {
+    "name": "App and monitoring",
+    "count": 121
+   },
+   {
+    "name": "Warranty and errors",
+    "count": 97
+   },
+   {
+    "name": "Heat pumps",
+    "count": 74
+   }
+  ],
+  "unanswered": [
+   {
+    "q": "Do you install on boats?",
+    "count": 3
+   },
+   {
+    "q": "Can I take the panels with me when I move?",
+    "count": 7
+   },
+   {
+    "q": "Do you work in Belgium?",
+    "count": 11
+   },
+   {
+    "q": "Is the battery safe in a wooden house?",
+    "count": 4
+   }
+  ]
+ },
+ "tickets": [
+  {
+   "id": "T-1081",
+   "customer": "Sofia Romano",
+   "subject": "Inverter shows E-31, no production",
+   "status": "Waiting for us",
+   "created": "2026-12-04",
+   "has_photo": true,
+   "triage": {
+    "category": "Inverter error",
+    "urgency": "high",
+    "needs_technician": true,
+    "likely_cause": "Insulation fault on panel string 2 (photo: E-31 on the display).",
+    "self_fix": "Leave the inverter switched off until the technician arrives.",
+    "first_reply": "Hi Sofia, sorry about this. E-31 means an insulation fault, so please leave the inverter switched off. A technician can come on Thursday or Friday morning; which suits you?",
+    "tags": [
+     "inverter",
+     "e-31"
+    ]
+   }
+  },
+  {
+   "id": "T-1080",
+   "customer": "Ben Koch",
+   "subject": "Water dripping near the roof window after rain",
+   "status": "Waiting for us",
+   "created": "2026-12-03",
+   "has_photo": true,
+   "triage": {
+    "category": "Roof or water",
+    "urgency": "high",
+    "needs_technician": true,
+    "likely_cause": "A roof hook near the window may have lifted a tile.",
+    "self_fix": "Put a bucket under the drip and keep electrical parts dry.",
+    "first_reply": "Hi Ben, thanks for the photos. It looks like a tile near a roof hook has lifted. We will send a roofer this week; until then, please keep the area dry.",
+    "tags": [
+     "roof",
+     "water"
+    ]
+   }
+  },
+  {
+   "id": "T-1079",
+   "customer": "Mia Schulz",
+   "subject": "Battery stays at 10% in the evening",
+   "status": "Waiting for us",
+   "created": "2026-12-02",
+   "has_photo": false,
+   "triage": {
+    "category": "Battery",
+    "urgency": "normal",
+    "needs_technician": false,
+    "likely_cause": "Winter mode keeps a 10% reserve; short December days barely charge it.",
+    "self_fix": "This is normal in December. In the app, Battery > Reserve can be lowered to 5%.",
+    "first_reply": "Hi Mia, good question! In December the days are short, so the battery barely charges, and winter mode keeps a 10% reserve. Nothing is wrong; it will fill up again from February.",
+    "tags": [
+     "battery",
+     "winter"
+    ]
+   }
+  },
+  {
+   "id": "T-1078",
+   "customer": "Jan de Vries",
+   "subject": "Second invoice for the same order?",
+   "status": "Resolved",
+   "created": "2026-12-01",
+   "has_photo": false,
+   "triage": {
+    "category": "Billing",
+    "urgency": "normal",
+    "needs_technician": false,
+    "likely_cause": "The deposit invoice and the final invoice were both sent.",
+    "self_fix": "",
+    "first_reply": "Hi Jan, the first invoice was the 20% deposit and the second is the rest after switch-on, minus the deposit. You only pay the second one now.",
+    "tags": [
+     "billing"
+    ]
+   }
+  }
+ ]
+}

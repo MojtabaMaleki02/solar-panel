@@ -83,3 +83,13 @@ def test_service_down(monkeypatch, tmp_path):
 def test_search(offline):
     assert client.get('/api/search', params={'q': 'Aachen'}).json()[0]['name'] == 'Aachen, Germany'
     assert client.get('/api/search', params={'q': ''}).status_code == 422
+
+
+def test_demo_pages():
+    for page in ('shop', 'product', 'quote', 'checkout', 'account', 'help', 'assistant', 'admin'):
+        r = client.get('/' + page)
+        assert r.status_code == 200 and '/static/app.js' in r.text, page
+    for name in ('products', 'customer', 'help', 'admin'):
+        assert client.get('/static/demo/{}.json'.format(name)).status_code == 200
+    assert client.get('/nope').status_code == 404
+    assert client.get('/healthz').json() == {'ok': True}

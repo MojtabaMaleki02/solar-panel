@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages & quote · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .step { margin-bottom: 18px; }
+  .step h2 { display: flex; align-items: center; gap: 10px; }
+  .step h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--surface); display: grid; place-items: center; font-size: 13px; }
+  .size { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .size input[type=range] { flex: 1; min-width: 200px; accent-color: var(--s1); }
+  .size .big { font-size: 26px; font-weight: 700; min-width: 110px; font-variant-numeric: tabular-nums; }
+  .pkgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 700px) { .pkgs { grid-template-columns: 1fr; } }
+  .pkg-opt { position: relative; border: 2px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+  .pkg-opt:hover { border-color: color-mix(in srgb, var(--s1) 50%, var(--border)); }
+  .pkg-opt.on { border-color: var(--s1); background: color-mix(in srgb, var(--s1) 5%, var(--surface)); }
+  .pkg-opt input { position: absolute; opacity: 0; }
+  .pkg-opt ul { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--ink-2); }
+  .pkg-opt .pill { position: absolute; top: -10px; right: 10px; }
+  .addon { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .addon:last-child { border-bottom: 0; }
+  .addon .art { width: 56px; aspect-ratio: 1; border-radius: 9px; }
+  .addon .art svg { width: 62%; }
+  .addon .name { font-weight: 600; } .addon .name a { color: var(--ink); text-decoration: none; }
+  @media (max-width: 560px) { .addon { grid-template-columns: 44px 1fr; } .addon .price, .addon .ctl { grid-column: 2; } }
+  .sum .line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sum .line.total { font-size: 18px; font-weight: 700; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 12px; }
+  .sum .rm { all: unset; cursor: pointer; color: var(--ink-2); margin-left: 6px; font-size: 12px; } .sum .rm:hover { color: var(--critical); }
+  .save-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+  .save-box div { background: var(--surface-2); border-radius: 9px; padding: 10px; }
+  .save-box b { display: block; font-size: 17px; }
+</style>
+</head>
+<body class="page" data-page="quote">
+<main>
+  <h1>Packages & quote</h1>
+  <p class="lead">Build your system. The price includes installation; you only pay after a free roof survey and a fixed-price offer.</p>
+  <div class="split">
+    <div>
+      <section class="card step"><h2><span class="n">1</span>System size</h2>
+        <div class="size"><input type="range" id="kwp" min="2" max="20" step="0.1" aria-label="System size in kWp"><div class="big"><span id="kwp-val"></span> <span class="muted" style="font-size:15px">kWp</span></div></div>
+        <p class="small muted" id="size-note" style="margin:8px 0 0"></p>
+        <div class="notice" style="margin-top:14px;align-items:center"><div style="flex:1"><b>Not sure how big?</b> <span class="small">Upload your electricity bill: we read your yearly use and price, and size the system for you.</span></div>
+          <button class="btn small primary" id="bill">Upload bill</button></div>
+        <div id="bill-out"></div></section>
+      <section class="card step"><h2><span class="n">2</span>Package</h2><div class="pkgs" id="pkgs"></div></section>
+      <section class="card step"><h2><span class="n">3</span>Add-ons</h2><div id="addons"></div></section>
+      <section class="card step"><h2><span class="n">4</span>Promo or referral code</h2>
+        <form class="row" id="promo-form"><input class="input" id="promo" placeholder="e.g. WELCOME5" style="max-width:240px" aria-label="Code"><button class="btn">Apply</button></form>
+        <p class="small" id="promo-msg" style="margin:8px 0 0"></p></section>
+    </div>
+    <aside class="card sticky sum" id="sum"></aside>
+  </div>
+</main>
+<script src="/static/app.js"></script>
+<script src="/static/assistant.js"></script>
+<script>
+(async () => {
+  const { $, esc, money, fmt } = SL;
+  const cat = await SL.catalog();
+  const q = () => SL.state().quote;
+  if (SL.param('pkg')) SL.save((s) => { s.quote.pkg = SL.param('pkg'); s.quote.touched = true; });
+  const ADDONS = ['vault-5', 'vault-10', 'charge-11', 'calor-8', 'smart-meter', 'monitor-plus', 'care-plan', 'bird-mesh', 'cleaning'];
+
+  function drawStatic() {
+    $('#kwp').value = q().kwp;
+    $('#pkgs').innerHTML = cat.packages.map((p) => `<label class="pkg-opt" data-pkg="${p.id}">
+      <input type="radio" name="pkg" value="${p.id}">${p.badge ? `<span class="pill brand">${p.badge}</span>` : ''}
+      <b>${p.name}</b><span class="price">${money(p.per_kwp)} <span class="unit">/ kWp${p.fixed ? ' + ' + money(p.fixed) : ''}</span></span>
+      <ul>${p.features.slice(0, 4).map((f) => `<li>${esc(f)}</li>`).join('')}</ul></label>`).join('');
+    $('#addons').innerHTML = ADDONS.map((id) => { const p = cat.byId[id]; return `<div class="addon" data-id="${id}">${SL.art(p.category)}
+      <div><div class="name"><a href="/product?id=${id}">${esc(p.name)}</a></div><div class="small muted">${esc(p.short)}</div></div>
+      <div class="price">${money(p.price)} <span class="unit">${SL.unit(p.unit)}</span></div><div class="ctl"></div></div>`; }).join('');
+  }
+  function draw() {
+    const s = q(), t = SL.quoteTotals(cat);
+    $('#kwp-val').textContent = fmt(s.kwp, 1);
+    $('#size-note').innerHTML = s.check ? `Sized from your roof check at <b>${esc(s.check.addr)}</b>. ${t.panels} panels = ${fmt(t.kwp, 1)} kWp.`
+      : `${t.panels} panels = ${fmt(t.kwp, 1)} kWp. Not sure? <a href="/">Check your roof</a> and we'll size it for you.`;
+    SL.$$('.pkg-opt').forEach((el) => { const on = el.dataset.pkg === s.pkg; el.classList.toggle('on', on); el.querySelector('input').checked = on; });
+    SL.$$('.addon').forEach((el) => {
+      const n = s.addons[el.dataset.id] || 0, p = cat.byId[el.dataset.id];
+      const included = s.pkg === 'premium' && ['vault-10', 'smart-meter', 'care-plan'].includes(p.id);
+      el.querySelector('.ctl').innerHTML = included ? '<span class="pill good">In Premium</span>'
+        : n ? (SL.recurring(p) || p.unit === 'system' || p.category === 'heat' ? `<button class="btn small" data-set="0">Remove</button>`
+          : `<div class="qty"><button data-d="-1" aria-label="Fewer">−</button><span>${n}</span><button data-d="1" aria-label="More">+</button></div>`)
+        : `<button class="btn small" data-set="1">Add</button>`;
+    });
+    $('#sum').innerHTML = `<h2>Your quote</h2>
+      ${t.lines.map((l) => `<div class="line"><span>${esc(l.name)}${l.id ? `<button class="rm" data-rm="${l.id}" aria-label="Remove">✕</button>` : ''}</span><span>${money(l.amount)}</span></div>`).join('')}
+      ${t.discount ? `<div class="line" style="color:var(--good)"><span>${esc(t.promo.label)} <button class="rm" data-rmpromo aria-label="Remove code">✕</button></span><span>−${money(t.discount)}</span></div>` : ''}
+      <div class="line total"><span>Total, installed</span><span>${money(t.total)}</span></div>
+      ${t.monthlyExtras ? `<div class="line small muted"><span>Subscriptions</span><span>${money(t.monthlyExtras, 2)} / month</span></div>` : ''}
+      <div class="small muted">or from <b>${money(SL.monthly(t.total, 15, cat.financing.apr_pct))}/month</b> over 15 years (${cat.financing.apr_pct}% APR)</div>
+      <div class="save-box"><div><span class="small muted">You save about</span><b>${money(t.yearly)}/yr</b></div><div><span class="small muted">Pays back in</span><b>~${fmt(t.payback, 1)} years</b></div></div>
+      <a class="btn primary block" href="/checkout">Continue to checkout</a>
+      <button class="btn block" style="margin-top:8px" id="survey">Book a free roof survey first</button>
+      <div class="row" style="margin-top:8px"><button class="btn ghost small" id="email">Email me this quote</button><button class="btn ghost small" id="ask">Ask about my quote</button></div>
+      <p class="small muted" style="margin:8px 0 0">Estimate: ${fmt(t.kwh)} kWh/yr, ${fmt(t.self * 100)}% used at home. Your fixed price comes after the survey.</p>`;
+  }
+  drawStatic(); draw();
+  const touch = (fn) => SL.save((s) => { fn(s); s.quote.touched = true; });
+  $('#kwp').addEventListener('input', (e) => touch((s) => { s.quote.kwp = +e.target.value; s.quote.check = null; }));
+  $('#pkgs').addEventListener('change', (e) => touch((s) => { s.quote.pkg = e.target.value; }));
+  $('#addons').addEventListener('click', (e) => {
+    const id = e.target.closest('.addon') && e.target.closest('.addon').dataset.id;
+    const b = e.target.closest('button'); if (!b || !id) return;
+    touch((s) => { s.quote.addons[id] = b.dataset.set != null ? +b.dataset.set : Math.max(0, (s.quote.addons[id] || 0) + +b.dataset.d); });
+  });
+  $('#sum').addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]'); if (rm) touch((s) => { s.quote.addons[rm.dataset.rm] = 0; });
+    if (e.target.closest('[data-rmpromo]')) touch((s) => { s.quote.promo = null; });
+    if (e.target.closest('#ask')) SLAssistant.ask('Explain my quote');
+    if (e.target.closest('#email')) SL.modal(`<h2>Email this quote</h2><p class="muted">We'll send a PDF with all items and prices. (Demo: nothing is sent.)</p>
+      <label class="field">Email<input type="email" id="em" value="${SL.isCustomer() ? 'anna.becker@example.com' : ''}" placeholder="you@example.com"></label>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="go">Send</button></div>`,
+      (m, close) => m.querySelector('#go').addEventListener('click', () => { close(); SL.toast('Quote sent to ' + esc(m.querySelector('#em').value || 'your email')); }));
+    if (e.target.closest('#survey')) SLAssistant.ask('Book a free roof survey');
+  });
+  $('#promo-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = $('#promo').value.trim().toUpperCase();
+    if (cat.promos[code]) { touch((s) => { s.quote.promo = code; }); $('#promo-msg').innerHTML = `<span style="color:var(--good)">✓ ${esc(cat.promos[code].label)}</span>`; $('#promo').value = ''; }
+    else $('#promo-msg').innerHTML = `<span style="color:var(--critical)">That code isn't valid.</span> <span class="muted">Try WELCOME5.</span>`;
+  });
+  $('#bill').addEventListener('click', async () => {
+    const file = await SL.pickFile(); if (!file) return;
+    $('#bill-out').innerHTML = '<p class="small muted" style="margin:10px 0 0">Reading your bill…</p>';
+    try {
+      const r = await SL.ai('bill_reader', { page: 'quote' }, { file: await SL.readFile(file) }), b = r.result;
+      if (!b.yearly_kwh) throw new Error("We couldn't read the yearly use. Please try a clearer photo.");
+      const size = SL.sizeFromBill(b);
+      touch((s) => { s.lastBill = b; s.quote.kwp = size.kwp; s.quote.check = null; s.quote.bill = { yearly_kwh: b.yearly_kwh, price_per_kwh: b.price_per_kwh }; s.quote.addons[size.battery] = Math.max(1, s.quote.addons[size.battery] || 0); });
+      $('#kwp').value = size.kwp;
+      $('#bill-out').innerHTML = `<div class="card" style="margin-top:12px;padding:14px"><div class="row between"><b>From your bill</b>${SL.aiBadge(r.source)}</div>
+        <div class="small" style="margin-top:6px">${fmt(b.yearly_kwh)} kWh a year${b.price_per_kwh ? ' at ' + money(b.price_per_kwh, 2) + '/kWh' : ''}${b.supplier ? ' · ' + esc(b.supplier) : ''}. We set <b>${fmt(size.kwp, 1)} kWp</b> and added a <b>${esc(cat.byId[size.battery].name)}</b>${b.price_per_kwh ? '; savings now use your own price' : ''}.</div>
+        ${b.confidence && b.confidence !== 'high' ? '<div class="small" style="color:color-mix(in srgb, #a86f00 80%, var(--ink))">Please check these numbers: the bill was hard to read.</div>' : ''}
+        ${b.notes ? `<div class="small muted">${esc(b.notes)}</div>` : ''}</div>`;
+    } catch (e) { $('#bill-out').innerHTML = `<p class="small" style="color:var(--critical);margin:10px 0 0">${esc(e.message)}</p>`; }
+  });
+  window.addEventListener('sl:change', draw);
+})();
+</script>
+</body>
+</html>

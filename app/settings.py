@@ -30,6 +30,7 @@ FILES = {
     'system.json': 'system',
     'verdict.json': 'verdict',
     'countries/*.json': 'country',
+    'ai.json': 'ai',
 }
 META = {'$schema', 'source', 'updated'}   # documentation only, not passed to the app
 COUNTRY_RE = re.compile(r'^[A-Z]{2}$')
@@ -59,7 +60,7 @@ def _read_json(path, root):
 def _load_schema(path, root):
     '''A schema with its "$ref" (a sibling file) merged in: properties, required, and whether extra keys are refused.'''
     raw = _read_json(path, root)
-    out = {'properties': {}, 'required': [], 'closed': False, 'description': raw.get('description', '')}
+    out = {'properties': {}, 'required': [], 'closed': False, 'description': raw.get('description', ''), 'root': raw}
     if '$ref' in raw:
         base = _load_schema(path.parent / raw['$ref'], root)
         out['properties'].update(base['properties'])
@@ -70,6 +71,14 @@ def _load_schema(path, root):
     return out
 
 
+def _resolve(rule, root):
+    '''Follow a local "$ref": "#/$defs/name" inside the same schema file.'''
+    ref = rule.get('$ref', '')
+    if ref.startswith('#/$defs/'):
+        rule = dict(root.get('$defs', {})[ref[len('#/$defs/'):]], **{k: v for k, v in rule.items() if k != '$ref'})
+    return rule
+
+
 def _check(where, values, schema):
     '''Check one file's content against its schema, with messages a non-programmer can act on.'''
     if not isinstance(values, dict):
@@ -78,6 +87,8 @@ def _check(where, values, schema):
     out = {}
     for key, value in values.items():
         rule = props.get(key)
+        if rule is not None:
+            rule = _resolve(rule, schema['root'])
         if rule is None:
             if not schema['closed']:
                 continue
@@ -85,7 +96,14 @@ def _check(where, values, schema):
             raise SettingsError('Unknown setting "{}" in {}.{}'.format(
                 key, where, ' Did you mean "{}"?'.format(close[0]) if close else ''))
         kind = rule.get('type')
-        if kind == 'string':
+        if kind == 'object':
+            value = _check('{} > {}'.format(where, key), value, {
+                'properties': rule.get('properties', {}), 'required': rule.get('required', []), 'root': schema['root'],
+                'closed': rule.get('additionalProperties') is False})
+        elif kind == 'boolean':
+            if not isinstance(value, bool):
+                raise SettingsError('{} in {} must be true or false (without quotes).'.format(key, where))
+        elif kind == 'string':
             if not isinstance(value, str):
                 raise SettingsError('{} in {} must be text in double quotes.'.format(key, where))
             if 'pattern' in rule and not re.search(rule['pattern'], value):
@@ -146,6 +164,7 @@ def parse(root):
             out['countries'][code] = checked
         else:
             out[kind] = checked
+    out.setdefault('ai', None)   # optional: AI features run in demo mode without it
     for kind in ('defaults', 'system', 'verdict'):
         if kind not in out:
             raise SettingsError('{}.json is missing from the data folder.'.format(kind))

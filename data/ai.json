@@ -1,0 +1,14 @@
+{
+  "$schema": "schema/ai.schema.json",
+  "timeout_s": 60,
+  "flows": {
+    "assistant": { "flow_id": "" },
+    "bill_reader": { "flow_id": "", "chat_input_id": "" },
+    "photo_check": { "flow_id": "", "chat_input_id": "" },
+    "support_triage": { "flow_id": "" },
+    "handover_summary": { "flow_id": "" },
+    "reply_draft": { "flow_id": "" },
+    "knowledge_gaps": { "flow_id": "" },
+    "knowledge_ingest": { "flow_id": "" }
+  }
+}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help centre · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .hero { text-align: center; padding: 26px 0 30px; }
+  .hero .input { max-width: 560px; font-size: 16px; padding: 14px 16px; border-radius: 12px; }
+  .art-link { display: block; text-decoration: none; color: inherit; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .art-link:last-child { border-bottom: 0; }
+  .art-link:hover b { color: var(--s1); }
+  article.doc { max-width: 720px; }
+  article.doc h2 { margin-top: 26px; }
+  article.doc p { font-size: 16px; line-height: 1.65; }
+  .helpful { display: flex; gap: 8px; align-items: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+</style>
+</head>
+<body class="page" data-page="help">
+<main id="main"></main>
+<script src="/static/app.js"></script>
+<script src="/static/assistant.js"></script>
+<script>
+(async () => {
+  const { $, esc } = SL;
+  const h = await SL.data('help');
+  const extra = SL.state().kbExtra.filter((a) => a.public);
+  const articles = h.articles.concat(extra);
+  const a = articles.find((x) => x.id === SL.param('a'));
+  if (a) {
+    document.title = a.title + ' · Sunlane help';
+    $('#main').innerHTML = `<div class="crumbs"><a href="/help">Help centre</a> / ${esc(a.category)}</div>
+      <article class="doc"><h1>${esc(a.title)}</h1><p class="muted">${esc(a.summary)} · Updated ${SL.date(a.updated)}</p>
+      ${a.sections.map((s) => `<h2>${esc(s.h)}</h2><p>${esc(s.p)}</p>`).join('')}
+      <div class="helpful"><span>Was this helpful?</span><button class="btn small" data-fb>👍 Yes</button><button class="btn small" data-fb>👎 No</button>
+        <span style="flex:1"></span><button class="btn small primary" id="ask">Ask the assistant about this</button></div></article>`;
+    SL.$$('[data-fb]').forEach((b) => b.addEventListener('click', () => SL.toast('Thanks for your feedback')));
+    $('#ask').addEventListener('click', () => SLAssistant.ask(a.title));
+    return;
+  }
+  $('#main').innerHTML = `<div class="hero"><h1>How can we help?</h1><p class="lead">Guides and answers from the Sunlane team. Our assistant answers from these same documents.</p>
+      <input class="input" id="q" type="search" placeholder="Search, e.g. battery, warranty, app" aria-label="Search the help centre"></div>
+    <div class="grid cols-2" id="cats"></div><div class="empty" id="none" hidden>No articles found. <button class="btn ghost" id="askq">Ask the assistant instead</button></div>
+    <div class="card" style="margin-top:22px;text-align:center"><h2>Still need help?</h2><p class="muted">The assistant answers right away, day and night. Our team is here Mon–Fri 8:00–18:00.</p>
+      <div class="row" style="justify-content:center"><button class="btn primary" id="chat">Chat with us</button><a class="btn" href="/account#support">Open a ticket</a></div></div>`;
+  function draw() {
+    const q = $('#q').value.trim().toLowerCase();
+    const hit = (x) => !q || (x.title + ' ' + x.summary + ' ' + x.sections.map((s) => s.h + ' ' + s.p).join(' ')).toLowerCase().includes(q);
+    const html = h.categories.map((c) => { const list = articles.filter((x) => x.category === c && hit(x)); return list.length ? `<div class="card"><h2>${c}</h2>
+      ${list.map((x) => `<a class="art-link" href="/help?a=${x.id}"><b>${esc(x.title)}</b><div class="small muted">${esc(x.summary)}</div></a>`).join('')}</div>` : ''; }).join('');
+    $('#cats').innerHTML = html; $('#none').hidden = !!html;
+  }
+  $('#q').addEventListener('input', draw);
+  $('#askq').addEventListener('click', () => SLAssistant.ask($('#q').value || 'Hi'));
+  $('#chat').addEventListener('click', () => SLAssistant.open());
+  draw();
+})();
+</script>
+</body>
+</html>

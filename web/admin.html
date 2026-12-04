@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff dashboard · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  body.page main { max-width: 1320px; }
+  .staff-bar { background: #191919; color: #f2f2f2; font-size: 13px; text-align: center; padding: 7px 12px; }
+  .inbox { display: grid; grid-template-columns: 340px 1fr; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; min-height: 620px; }
+  @media (max-width: 900px) { .inbox { grid-template-columns: 1fr; } }
+  .conv-list { border-right: 1px solid var(--border); overflow-y: auto; max-height: 720px; }
+  .conv-list .filters { display: flex; gap: 6px; padding: 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .conv { padding: 13px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .conv:hover { background: var(--surface-2); }
+  .conv.on { background: color-mix(in srgb, var(--s1) 8%, var(--surface)); box-shadow: inset 3px 0 0 var(--s1); }
+  .conv .top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .conv .topic { font-size: 13px; color: var(--ink-2); margin: 2px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .detail { display: flex; flex-direction: column; min-width: 0; }
+  .detail .head { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .detail .scroll { flex: 1; overflow-y: auto; padding: 18px 20px; max-height: 520px; }
+  .ai-sum { background: color-mix(in srgb, var(--brand) 13%, var(--surface)); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 14px; }
+  .bubble-row { display: flex; margin-bottom: 10px; }
+  .bubble-row .b { max-width: 75%; padding: 9px 13px; border-radius: 14px; font-size: 14px; }
+  .bubble-row.customer .b { background: var(--surface-2); border-bottom-left-radius: 4px; }
+  .bubble-row.ai, .bubble-row.staff { justify-content: flex-end; }
+  .bubble-row.ai .b { background: color-mix(in srgb, var(--s1) 12%, var(--surface)); border-bottom-right-radius: 4px; }
+  .bubble-row.staff .b { background: var(--s1); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble-row .who { font-size: 11.5px; opacity: .75; margin-bottom: 2px; }
+  .reply { border-top: 1px solid var(--border); padding: 12px 20px; display: flex; gap: 8px; align-items: flex-end; }
+  .reply textarea { flex: 1; min-height: 44px; }
+  .kanban { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .kanban { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .kanban { grid-template-columns: 1fr; } }
+  .col { background: var(--surface-2); border-radius: 12px; padding: 12px; min-height: 200px; }
+  .col.drop { outline: 2px dashed var(--s1); }
+  .col h3 { display: flex; justify-content: space-between; font-size: 14px; margin: 2px 4px 10px; }
+  .lead-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; cursor: grab; font-size: 13.5px; }
+  .lead-card.new-one { border-color: var(--s1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s1) 18%, transparent); }
+  .lead-card .move { display: flex; gap: 4px; margin-top: 8px; }
+  .lead-card .move button { all: unset; cursor: pointer; font-size: 12px; color: var(--ink-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
+  .lead-card .move button:hover { color: var(--s1); border-color: var(--s1); }
+  .test-box { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ai-sum .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .score { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; }
+  .score i { width: 60px; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; display: inline-block; }
+  .score i b { display: block; height: 100%; background: var(--good); }
+  .needs { font-size: 12.5px; color: color-mix(in srgb, #a86f00 80%, var(--ink)); margin-top: 6px; }
+  .split-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .split-2 { grid-template-columns: 1fr; } }
+  table.table tr.sel td { background: color-mix(in srgb, var(--s1) 8%, var(--surface)); }
+  table.table tr.click { cursor: pointer; } table.table tr.click:hover td { background: var(--surface-2); }
+  .gap { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .gap textarea, .gap input { margin-top: 6px; }
+  pre.json { background: var(--surface-2); border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; max-height: 320px; white-space: pre-wrap; }
+  .flow-row td:first-child b { font-family: ui-monospace, monospace; font-size: 13px; }
+</style>
+</head>
+<body class="page" data-page="admin">
+<div class="staff-bar">Staff view (demo) · In the real product this is behind a staff login</div>
+<main>
+  <h1>Staff dashboard</h1>
+  <p class="lead">Conversations the assistant handed over, the sales pipeline, the documents it answers from, and how it is doing.</p>
+  <div class="tabs" role="tablist">
+    <button data-tab="inbox">Inbox <span class="pill bad" id="inbox-n"></span></button><button data-tab="tickets">Tickets <span class="pill warn" id="tickets-n"></span></button><button data-tab="leads">Leads</button>
+    <button data-tab="kb">Knowledge base</button><button data-tab="insights">AI insights</button><button data-tab="products">Products & prices</button><button data-tab="ai">AI flows</button></div>
+  <div id="tab"></div>
+</main>
+<script src="/static/app.js"></script>
+<script>
+(async () => {
+  const { $, esc, money, fmt } = SL;
+  const [A, H, cat, C] = await Promise.all([SL.data('admin'), SL.data('help'), SL.catalog(), SL.data('customer')]);
+  const st = () => SL.state();
+  const local = { sel: null, filter: 'all', replies: {}, resolved: {}, ticket: null, gaps: null, tests: {} };
+  const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  const convs = () => st().handovers.map((h) => ({ id: h.id, name: h.name, city: '', topic: h.asked[h.asked.length - 1] || 'Asked for a person', type: h.intent === 'support' ? 'Support' : h.intent === 'buy' ? 'Sales' : 'Other',
+    status: 'Needs a person', time: ago(h.time), summary: h.summary, value: h.value, fresh: true, intent: h.intent, lead_score: h.lead_score, next_step: h.next_step, urgency: h.urgency, source: h.source,
+    messages: (h.transcript || h.asked.map((t) => ({ from: 'customer', text: t }))).map((m) => ({ from: m.from === 'customer' ? 'customer' : 'ai', text: m.text })) })).concat(A.conversations)
+    .map((c) => local.resolved[c.id] ? Object.assign({}, c, { status: 'Resolved' }) : c);
+  const tickets = () => st().tickets.map((x) => Object.assign({ fresh: true, customer: x.customer || 'Anna Becker' }, x))
+    .concat(A.tickets, C.tickets.map((x) => Object.assign({ customer: 'Anna Becker' }, x))).map((x) => local.resolved[x.id] ? Object.assign({}, x, { status: 'Resolved' }) : x);
+  const statusPill = (s) => `<span class="pill ${s === 'Needs a person' ? 'bad' : s === 'Unanswered' ? 'warn' : s === 'Open' ? 'blue' : 'good'}">${s}</span>`;
+  const urgPill = (u) => `<span class="pill ${u === 'urgent' || u === 'high' ? 'bad' : u === 'low' ? 'good' : 'warn'}">${esc(u || 'normal')}</span>`;
+  const intentPill = (i) => i ? `<span class="pill ${i === 'buy' ? 'brand' : i === 'support' ? 'blue' : ''}">${{ buy: 'Wants to buy', support: 'Needs support', info: 'Question', complaint: 'Complaint' }[i] || esc(i)}</span>` : '';
+  const score = (n) => n ? `<span class="score" title="Lead score from the AI">Lead ${n}<i><b style="width:${n}%"></b></i></span>` : '';
+  const STAGES = [['new', 'New'], ['survey', 'Survey booked'], ['offer', 'Offer sent'], ['won', 'Won']];
+  const leads = () => st().leads.map((l) => Object.assign({ fresh: true }, l)).concat(A.leads).map((l) => Object.assign({}, l, { stage: st().stages[l.id] || l.stage }));
+  const docs = () => H.articles.map((a) => ({ id: a.id, title: a.doc, article: a.title, updated: a.updated, uses: 40 + (a.id.length * 37) % 180, words: a.sections.reduce((n, s) => n + s.p.split(' ').length, 0), text: a.sections.map((s) => s.h + '\n' + s.p).join('\n\n'), category: a.category }))
+    .concat(st().kbExtra.map((a) => ({ id: a.id, title: a.doc, article: a.title, updated: a.updated, uses: 0, words: a.sections.reduce((n, s) => n + s.p.split(' ').length, 0), added: true, text: a.sections.map((s) => s.p).join('\n'), category: a.category })));
+  const flowsInfo = await SL.aiStatus();
+  const FLOWS = [
+    ['assistant', 'Customer chat on every page', 'Answers from the documents, explains results and quotes, suggests the next step.', { message: 'Do I need a battery?', page: 'shop', signed_in: false, on_screen: null, quote: null, catalog: [{ id: 'vault-5', name: 'Vault 5 Battery', price: 3490 }], allowed_actions: ['show_products', 'book_survey'] }],
+    ['bill_reader', 'Chat attachment, quote page', 'Reads yearly use, price and supplier from a bill photo or PDF.', null],
+    ['photo_check', 'Chat attachment, new tickets', 'Reads inverter displays, error codes and damage from a photo.', null],
+    ['support_triage', 'Every new ticket', 'Category, urgency, technician or not, self-help fix, first reply.', { subject: 'Inverter shows E-21', text: 'Since this morning', topic: 'Inverter', customer: { name: 'Anna Becker', first_name: 'Anna' } }],
+    ['handover_summary', 'Chat handed to staff', 'Summary, intent, lead score and next step for the inbox.', { transcript: [{ from: 'customer', text: 'I have an electric car, can I get a quote with a battery?' }], quote: { package: 'Comfort', kwp: 9.6, total: 21400 } }],
+    ['reply_draft', 'Inbox and tickets ("Draft")', 'Writes a reply in the company tone for staff to check.', { type: 'Sales', customer: { name: 'Thomas Krüger' }, summary: 'Wants battery + wallbox, asked for a discount.', conversation: [], staff_name: 'Marie' }],
+    ['knowledge_gaps', 'AI insights', 'Groups unanswered questions and drafts help articles.', { questions: [{ q: 'Do you work in Belgium?', count: 11 }, { q: 'Can I take the panels with me when I move?', count: 7 }], existing_docs: ['Warranty terms'] }],
+    ['knowledge_ingest', 'Knowledge base', 'Adds, updates or removes a document in the vector store.', { action: 'upsert', id: 'test', title: 'Test document', category: 'Before you buy', text: 'We install in Germany.' }],
+  ];
+
+  const R = {
+    inbox() {
+      const list = convs().filter((c) => local.filter === 'all' || c.status === local.filter);
+      if (!local.sel || !convs().find((c) => c.id === local.sel)) local.sel = (list[0] || {}).id;
+      const c = convs().find((x) => x.id === local.sel);
+      return `<div class="inbox"><div class="conv-list"><div class="filters">${['all', 'Needs a person', 'Unanswered', 'Resolved by AI'].map((f) => `<button class="chip ${local.filter === f ? 'on' : ''}" data-filter="${f}">${f === 'all' ? 'All' : f}</button>`).join('')}</div>
+        ${list.map((x) => `<div class="conv ${x.id === local.sel ? 'on' : ''}" data-conv="${x.id}"><div class="top"><b>${esc(x.name)}${x.fresh ? ' <span class="pill blue">You</span>' : ''}</b><span class="small muted">${esc(x.time)}</span></div>
+          <div class="topic">${esc(x.topic)}</div><div class="row wrap">${statusPill(x.status)}${intentPill(x.intent)}${score(x.lead_score)}</div></div>`).join('') || '<div class="empty">Nothing here.</div>'}</div>
+        ${c ? `<div class="detail"><div class="head"><div style="flex:1"><h2 style="margin:0">${esc(c.name)}</h2><div class="small muted">${esc(c.city || 'From the website chat')} · ${c.type}${c.value ? ' · ' + money(c.value) : ''}</div></div>${statusPill(c.status)}
+            <button class="btn small" data-lead="${c.id}">Create lead</button><button class="btn small primary" data-resolve="${c.id}" ${c.status === 'Resolved' ? 'disabled' : ''}>Mark resolved</button></div>
+          <div class="scroll"><div class="ai-sum"><div class="row between"><b>✨ AI summary</b>${SL.aiBadge(c.source || 'demo')}</div><div style="margin-top:4px">${esc(c.summary)}</div>
+            <div class="meta">${intentPill(c.intent)}${c.urgency ? urgPill(c.urgency) : ''}${score(c.lead_score)}</div>
+            ${c.next_step ? `<div style="margin-top:8px"><b>Next step:</b> ${esc(c.next_step)}</div>` : ''}</div>
+            ${c.messages.concat(local.replies[c.id] || []).map((m) => `<div class="bubble-row ${m.from}"><div class="b"><div class="who">${m.from === 'customer' ? esc(c.name) : m.from === 'ai' ? 'Assistant' : 'You (staff)'}</div>${esc(m.text)}</div></div>`).join('')}</div>
+          <form class="reply" id="reply"><div style="flex:1"><textarea class="input" name="text" placeholder="Reply to ${esc(c.name.split(' ')[0])}…" aria-label="Reply"></textarea><div class="needs" id="needs"></div></div>
+            <button type="button" class="btn" id="draft" title="The AI writes a draft for you to check">✨ Draft reply</button><button class="btn primary">Send</button></form></div>` : '<div class="empty">Select a conversation</div>'}</div>`;
+    },
+    tickets() {
+      const list = tickets();
+      if (!local.ticket) local.ticket = list[0] && list[0].id;
+      const x = list.find((y) => y.id === local.ticket);
+      const tr = (x && x.triage) || {};
+      return `<p class="muted" style="margin-top:0">Every new ticket is sorted by the AI as it arrives: what it's about, how urgent, whether a technician must go, and a first reply. Urgent ones go to the top.</p>
+        <div class="split-2"><div class="card" style="padding:8px"><table class="table"><tr><th>Ticket</th><th>Category</th><th>Urgency</th><th>Visit</th></tr>
+          ${list.slice().sort((a, b) => ['urgent', 'high', 'normal', 'low'].indexOf((a.triage || {}).urgency || 'normal') - ['urgent', 'high', 'normal', 'low'].indexOf((b.triage || {}).urgency || 'normal') || (a.status === 'Resolved') - (b.status === 'Resolved'))
+            .map((y) => `<tr class="click ${y.id === local.ticket ? 'sel' : ''}" data-ticket="${y.id}"><td><b>${esc(y.subject)}</b>${y.fresh ? ' <span class="pill blue">You</span>' : ''}<div class="small muted">${y.id} · ${esc(y.customer)} · ${y.status}</div></td>
+              <td class="small">${esc((y.triage || {}).category || 'Not sorted')}</td><td>${y.triage ? urgPill(y.triage.urgency) : '<span class="pill">–</span>'}</td><td>${(y.triage || {}).needs_technician ? '🔧' : ''}</td></tr>`).join('')}</table></div>
+        ${x ? `<div class="card"><div class="row between wrap"><div><h2 style="margin:0">${esc(x.subject)}</h2><div class="small muted">${x.id} · ${esc(x.customer)} · opened ${SL.date(x.created)}${x.has_photo || x.photo ? ' · 📷 photo' : ''}</div></div><span class="pill ${x.status === 'Resolved' ? 'good' : 'warn'}">${x.status}</span></div>
+          <div class="ai-sum" style="margin-top:14px"><div class="row between"><b>✨ AI triage</b>${SL.aiBadge(x.triage_source || 'demo')}</div>
+            ${x.triage ? `<div class="meta">${urgPill(tr.urgency)}<span class="pill">${esc(tr.category)}</span>${tr.needs_technician ? '<span class="pill blue">Technician visit</span>' : '<span class="pill good">No visit needed</span>'}</div>
+              ${x.photo ? `<div style="margin-top:8px"><b>Photo:</b> ${esc(x.photo.what_it_shows)}${x.photo.error_code ? ' (' + esc(x.photo.error_code) + ')' : ''}</div>` : ''}
+              ${tr.likely_cause ? `<div style="margin-top:8px"><b>Likely cause:</b> ${esc(tr.likely_cause)}</div>` : ''}
+              ${tr.self_fix ? `<div style="margin-top:4px"><b>Self-help sent to customer:</b> ${esc(tr.self_fix)}</div>` : ''}` : '<div class="small">Not sorted yet.</div>'}
+            <div class="meta"><button class="btn small" data-retriage="${x.id}">Run triage again</button></div></div>
+          <form id="treply" class="stack"><label class="field">Reply to ${esc(x.customer.split(' ')[0])}<textarea name="text">${esc(tr.first_reply || '')}</textarea><span class="help">Drafted by the AI. Check it before sending.</span></label>
+            <div class="row"><button class="btn primary">Send reply</button><button type="button" class="btn" data-tresolve="${x.id}">Mark resolved</button></div></form></div>` : ''}</div>`;
+    },
+    leads() {
+      const L = leads();
+      return `<div class="row between wrap" style="margin-bottom:14px"><div class="muted">Drag cards between columns, or use the arrows. Leads from the assistant and checkout appear here.</div>
+        <div class="row"><span class="pill">${L.length} leads</span><span class="pill good">${money(L.filter((l) => l.stage === 'won').reduce((a, l) => a + l.value, 0))} won</span></div></div>
+        <div class="kanban">${STAGES.map(([id, name], i) => { const col = L.filter((l) => l.stage === id); return `<div class="col" data-col="${id}"><h3><span>${name} · ${col.length}</span><span class="muted">${money(col.reduce((a, l) => a + l.value, 0))}</span></h3>
+          ${col.map((l) => `<div class="lead-card ${l.fresh ? 'new-one' : ''}" draggable="true" data-lead-id="${l.id}"><div class="row between"><b>${esc(l.name)}</b><span class="small muted">${l.id}</span></div>
+            <div class="small muted">${esc(l.city)} · ${fmt(l.kwp, 1)} kWp · ${money(l.value)}</div><div class="row" style="margin-top:6px"><span class="pill ${l.source === 'Assistant' ? 'brand' : ''}">${esc(l.source)}</span><span class="small muted">${SL.date(l.date, { day: 'numeric', month: 'short' })}</span></div>
+            <div class="move">${i ? `<button data-move="${l.id}:${STAGES[i - 1][0]}">← ${STAGES[i - 1][1]}</button>` : ''}${i < 3 ? `<button data-move="${l.id}:${STAGES[i + 1][0]}">${STAGES[i + 1][1]} →</button>` : ''}</div></div>`).join('')}</div>`; }).join('')}</div>`;
+    },
+    kb() {
+      const off = st().kbOff;
+      return `<div class="split"><div class="card"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Documents</h2><button class="btn primary small" id="upload">Upload document</button></div>
+          <p class="small muted" style="margin-top:0">The assistant answers only from active documents. Adding, changing or switching one off updates the AI's search index (knowledge_ingest flow).</p>
+          <table class="table"><tr><th>Document</th><th>Updated</th><th class="num">Used (7 days)</th><th>Active</th></tr>
+          ${docs().map((d) => `<tr><td><b>${esc(d.title)}</b>${d.added ? ' <span class="pill blue">New</span>' : ''}<div class="small muted">${d.words} words · help page: ${esc(d.article)}</div></td><td class="small">${SL.date(d.updated)}</td><td class="num">${d.uses}</td>
+            <td><label class="switch"><input type="checkbox" data-kb="${d.id}" ${off[d.id] ? '' : 'checked'}><span></span></label></td></tr>`).join('')}</table></div>
+        <div class="card sticky"><h2>Test the assistant</h2><p class="small muted">Type a customer question to see which document the assistant would answer from.</p>
+          <form class="test-box" id="test"><input class="input" name="q" placeholder="e.g. How long is the warranty?"><button class="btn">Test</button></form><div id="test-out"></div></div></div>`;
+    },
+    insights() {
+      const I = A.insights, mine = Object.keys(st().answered).filter((k) => k.startsWith('unanswered:')).map((k) => ({ q: k.slice(11), count: 1, mine: true }));
+      const unanswered = mine.concat(I.unanswered).filter((u) => !st().answered['done:' + u.q]);
+      const max = Math.max(...I.topics.map((t) => t.count)), dmax = Math.max(...I.daily);
+      const hs = st().handovers;
+      return `<div class="grid cols-4">${[['Conversations (7 days)', fmt(I.conversations_7d + hs.length), '↑ 12% vs last week', 'up'], ['Resolved by the AI', I.resolved_by_ai_pct + '%', `${I.handover_pct}% handed to staff`], ['Surveys booked in chat', I.surveys_booked_7d + st().bookings.length, `${I.quotes_7d} quotes built`], ['Sales influenced', money(I.revenue_influenced_7d), `Customer rating ${I.csat} / 5`]]
+          .map(([l, v, s, c]) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div><div class="sub ${c || ''}">${s}</div></div>`).join('')}</div>
+        <div class="card" style="margin-top:16px"><div class="row between wrap"><div><h2 style="margin:0">Questions the assistant couldn't answer</h2><p class="small muted" style="margin:4px 0 0">The AI groups them and drafts an article for each group. Check it, then add it: the assistant uses it from then on.</p></div>
+            <button class="btn primary" id="gaps" ${unanswered.length ? '' : 'disabled'}>✨ Group and draft answers</button></div>
+          <div id="gaps-out">${local.gaps ? gapsHTML() : `<table class="table" style="margin-top:12px"><tr><th>Question</th><th class="num">Times asked</th></tr>${unanswered.map((u) => `<tr><td>${esc(u.q)}${u.mine ? ' <span class="pill blue">From your chat</span>' : ''}</td><td class="num">${u.count}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">All answered. 🎉</td></tr>'}</table>`}</div></div>
+        <div class="grid cols-2" style="margin-top:16px">
+          <div class="card"><h2>Conversations per day</h2><div class="bars">${I.daily.map((d) => `<div style="height:${d / dmax * 100}%" title="${d}"></div>`).join('')}</div>
+            <div class="bar-axis">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div></div>
+          <div class="card"><h2>What customers ask about</h2>${I.topics.map((t) => `<div class="hbar"><span>${t.name}</span><span class="track"><i style="width:${t.count / max * 100}%"></i></span><span class="n">${t.count}</span></div>`).join('')}</div></div>`;
+    },
+    products() {
+      return `<div class="card"><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Products & prices</h2><button class="btn small" id="reset-prices">Reset prices</button></div>
+        <p class="small muted">Change a price and it is used straight away in the shop, quotes and the assistant (demo: saved in this browser). Prices never come from the AI.</p>
+        <table class="table"><tr><th>Product</th><th>Category</th><th>Rating</th><th class="num">Price (€)</th></tr>
+        ${cat.products.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${cat.categories.find((c) => c.id === p.category).name}</td><td class="small">${p.rating} (${p.reviews})</td>
+          <td class="num"><input class="input" type="number" min="0" step="1" value="${p.price}" data-price="${p.id}" style="width:110px;text-align:right;padding:6px 8px" aria-label="Price of ${esc(p.name)}"> <span class="small muted">${SL.unit(p.unit)}</span></td></tr>`).join('')}</table></div>`;
+    },
+    ai() {
+      const L = flowsInfo.langflow || {};
+      return `<div class="notice ${L.url_set ? 'good' : 'warn'}" style="margin-bottom:16px"><div><b>${L.url_set ? 'Langflow is set up.' : 'Langflow is not connected yet: every AI feature runs as a demo stand-in.'}</b>
+          <div class="small">${L.url_set ? `API key ${L.api_key_set ? 'set' : '<b>not set</b>'}. ` : 'Set SOLAR_LANGFLOW_URL and SOLAR_LANGFLOW_API_KEY on the server, '}then put each flow's ID in <code>data/ai.json</code>. What each flow receives and must return is in <code>docs/langflow-flows.md</code>.</div></div></div>
+        <div class="card"><table class="table"><tr><th>Flow</th><th>Used in</th><th>Mode</th><th></th></tr>
+        ${FLOWS.map(([id, where, what, sample]) => { const mode = (flowsInfo.flows[id] || {}).mode; return `<tr class="flow-row"><td><b>${id}</b><div class="small muted">${what}</div></td><td class="small">${where}</td>
+          <td>${mode === 'langflow' ? '<span class="pill good">Langflow</span>' : '<span class="pill">Demo</span>'}</td><td class="num">${sample ? `<button class="btn small" data-test="${id}">Test</button>` : '<span class="small muted">Needs a file: test it in the chat</span>'}</td></tr>
+          ${local.tests[id] ? `<tr><td colspan="4"><pre class="json">${esc(local.tests[id])}</pre></td></tr>` : ''}`; }).join('')}</table></div>`;
+    },
+  };
+  function gapsHTML() {
+    return local.gaps.map((g, i) => `<div class="gap" data-gap="${i}"><div class="row between wrap"><b>${esc(g.topic)}</b><span class="small muted">asked ${g.count}× · ${g.questions.map(esc).join(' · ')}</span></div>
+      <label class="field" style="margin-top:8px">Article title<input class="input" data-g="title" value="${esc(g.draft_title || '')}"></label>
+      <label class="field" style="margin-top:8px">Answer<textarea class="input" data-g="answer" rows="3">${esc(g.draft_answer || '')}</textarea></label>
+      <div class="row" style="margin-top:8px"><button class="btn small primary" data-addgap="${i}">Add to knowledge base</button><button class="btn small ghost" data-skipgap="${i}">Skip</button></div></div>`).join('');
+  }
+  function show() {
+    const tab = location.hash.slice(1) || 'inbox';
+    SL.$$('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    $('#tab').innerHTML = (R[tab] || R.inbox)();
+    const n = convs().filter((c) => c.status === 'Needs a person').length, tn = tickets().filter((x) => x.status !== 'Resolved' && x.triage && ['urgent', 'high'].includes(x.triage.urgency)).length;
+    $('#inbox-n').textContent = n; $('#inbox-n').hidden = !n; $('#tickets-n').textContent = tn; $('#tickets-n').hidden = !tn;
+  }
+  $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) location.hash = b.dataset.tab; });
+  window.addEventListener('hashchange', show);
+
+  async function ingest(input) {
+    try { const r = await SL.ai('knowledge_ingest', input); SL.toast(input.action === 'delete' ? 'Removed from the AI index' : `Indexed for the AI: ${r.result.chunks || 1} chunks${r.source === 'demo' ? ' (demo)' : ''}`); }
+    catch (e) { SL.toast('Could not update the AI index: ' + esc(e.message)); }
+  }
+  function addDoc(d) {
+    const id = 'kb' + Date.now();
+    SL.save((s) => s.kbExtra.push({ id, doc: d.title, title: d.title, category: d.category, updated: SL.today(), public: !!d.public, summary: d.text.slice(0, 90), sections: [{ h: d.title, p: d.text }] }));
+    ingest({ action: 'upsert', id, title: d.title, category: d.category, text: d.text });
+    show();
+  }
+  const T = $('#tab');
+  T.addEventListener('click', async (e) => {
+    const g = (s) => e.target.closest(s);
+    if (g('[data-filter]')) { local.filter = g('[data-filter]').dataset.filter; local.sel = null; show(); }
+    if (g('[data-conv]')) { local.sel = g('[data-conv]').dataset.conv; show(); }
+    if (g('[data-resolve]')) { local.resolved[g('[data-resolve]').dataset.resolve] = true; SL.toast('Marked as resolved'); show(); }
+    if (g('[data-ticket]')) { local.ticket = g('[data-ticket]').dataset.ticket; show(); }
+    if (g('[data-tresolve]')) { local.resolved[g('[data-tresolve]').dataset.tresolve] = true; SL.toast('Ticket resolved'); show(); }
+    if (g('[data-lead]')) {
+      const c = convs().find((x) => x.id === g('[data-lead]').dataset.lead);
+      SL.save((s) => s.leads.unshift({ id: 'L-' + (960 + s.leads.length), name: c.name, city: c.city || 'Aachen', kwp: 7, value: c.value || 10000, stage: 'new', source: 'Assistant', date: SL.today() }));
+      SL.toast('Lead created', '<a href="#leads">Open leads</a>');
+    }
+    if (g('#draft')) {
+      const c = convs().find((x) => x.id === local.sel), b = g('#draft');
+      b.disabled = true; b.textContent = '✨ Writing…';
+      try {
+        const r = await SL.ai('reply_draft', { type: c.type, customer: { name: c.name, city: c.city }, summary: c.summary, next_step: c.next_step, conversation: c.messages.concat(local.replies[c.id] || []), staff_name: 'Marie' });
+        T.querySelector('#reply textarea').value = r.result.reply;
+        $('#needs').innerHTML = (r.result.needs_check || []).map((x) => '⚠️ ' + esc(x)).join('<br>');
+        SL.toast(r.source === 'demo' ? 'Draft written (demo stand-in). Check it before sending.' : 'Draft written by the AI. Check it before sending.');
+      } catch (err) { SL.toast(esc(err.message)); }
+      b.disabled = false; b.textContent = '✨ Draft reply';
+    }
+    if (g('[data-retriage]')) {
+      const x = tickets().find((y) => y.id === g('[data-retriage]').dataset.retriage), b = g('[data-retriage]');
+      b.disabled = true; b.textContent = 'Sorting…';
+      try {
+        const r = await SL.ai('support_triage', { subject: x.subject, text: (x.messages || [{}])[0].text || x.subject, topic: x.topic, customer: { name: x.customer, first_name: x.customer.split(' ')[0] }, photo_findings: x.photo || null });
+        if (x.fresh) SL.save((s) => { const t = s.tickets.find((y) => y.id === x.id); t.triage = r.result; t.triage_source = r.source; });
+        else { const src = A.tickets.find((y) => y.id === x.id) || C.tickets.find((y) => y.id === x.id); src.triage = r.result; src.triage_source = r.source; }
+        SL.toast('Triage updated'); show();
+      } catch (err) { SL.toast(esc(err.message)); b.disabled = false; }
+    }
+    if (g('[data-move]')) { const [id, stage] = g('[data-move]').dataset.move.split(':'); SL.save((s) => { s.stages[id] = stage; }); show(); }
+    if (g('#upload')) SL.modal(`<h2>Upload a document</h2><form id="up" class="stack"><label class="field">Title<input name="title" required placeholder="e.g. Service area and countries"></label>
+        <label class="field">Category<select name="category">${H.categories.map((c) => `<option>${c}</option>`).join('')}</select></label>
+        <label class="field">Content<textarea name="text" required placeholder="Paste the text"></textarea></label>
+        <label class="row small"><input type="checkbox" name="public" checked style="accent-color:var(--s1)"> Also show it in the help centre</label>
+        <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Add to knowledge base</button></div></form>`, (m, close) => {
+      m.querySelector('#up').addEventListener('submit', (ev) => { ev.preventDefault(); addDoc(Object.fromEntries(new FormData(ev.target))); close(); });
+    });
+    if (g('#gaps')) {
+      const b = g('#gaps'); b.disabled = true; b.textContent = '✨ Grouping…';
+      const I = A.insights, mine = Object.keys(st().answered).filter((k) => k.startsWith('unanswered:')).map((k) => ({ q: k.slice(11), count: 1 }));
+      try {
+        const r = await SL.ai('knowledge_gaps', { questions: mine.concat(I.unanswered).filter((u) => !st().answered['done:' + u.q]), existing_docs: docs().map((d) => d.title) });
+        local.gaps = r.result.groups || []; $('#gaps-out').innerHTML = gapsHTML(); b.textContent = '✨ Group and draft answers';
+      } catch (err) { SL.toast(esc(err.message)); b.disabled = false; b.textContent = '✨ Group and draft answers'; }
+    }
+    if (g('[data-addgap]') || g('[data-skipgap]')) {
+      const i = +(g('[data-addgap]') || g('[data-skipgap]')).dataset[g('[data-addgap]') ? 'addgap' : 'skipgap'], gp = local.gaps[i], box = T.querySelector(`[data-gap="${i}"]`);
+      if (g('[data-addgap]')) addDoc({ title: box.querySelector('[data-g=title]').value, category: gp.suggested_category || 'Before you buy', text: box.querySelector('[data-g=answer]').value, public: 'on' });
+      SL.save((s) => gp.questions.forEach((q) => { s.answered['done:' + q] = true; delete s.answered['unanswered:' + q]; }));
+      local.gaps.splice(i, 1); if (!local.gaps.length) local.gaps = null; show();
+    }
+    if (g('[data-test]')) {
+      const id = g('[data-test]').dataset.test, sample = FLOWS.find((f) => f[0] === id)[3], b = g('[data-test]');
+      b.disabled = true; b.textContent = 'Running…';
+      try { const r = await SL.ai(id, sample); local.tests[id] = `source: ${r.source}\n` + JSON.stringify(r.result, null, 2); }
+      catch (err) { local.tests[id] = 'Error: ' + err.message; }
+      show();
+    }
+    if (g('#reset-prices')) { SL.save((s) => { s.overrides = {}; }); location.reload(); }
+  });
+  T.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.target.id === 'reply') {
+      const text = new FormData(e.target).get('text').trim(); if (!text) return;
+      (local.replies[local.sel] = local.replies[local.sel] || []).push({ from: 'staff', text });
+      SL.toast('Reply sent (demo)'); show();
+    }
+    if (e.target.id === 'treply') { SL.toast('Reply sent (demo)'); }
+    if (e.target.id === 'test') {
+      const q = new FormData(e.target).get('q').toLowerCase(), words = q.match(/[a-zäöüß]{4,}/g) || [];
+      const all = H.articles.concat(st().kbExtra).filter((a) => !st().kbOff[a.id]);
+      const scored = all.map((a) => ({ a, n: words.filter((w) => (a.title + ' ' + a.sections.map((s) => s.h + ' ' + s.p).join(' ')).toLowerCase().includes(w)).length })).sort((x, y) => y.n - x.n);
+      const best = scored[0];
+      $('#test-out').innerHTML = best && best.n ? `<div class="notice good"><div><b>Would answer from: ${esc(best.a.doc)}</b><div class="small" style="margin-top:4px">“${esc(best.a.sections[0].p.slice(0, 160))}…”</div>
+        <div class="small muted" style="margin-top:6px">Confidence: ${best.n >= 3 ? 'high' : best.n === 2 ? 'medium' : 'low'}${scored[1] && scored[1].n ? ' · also relevant: ' + esc(scored[1].a.doc) : ''}</div></div></div>`
+        : `<div class="notice warn"><div><b>No document covers this.</b><div class="small">The assistant would say it doesn't know and offer a person. Upload a document to fix it.</div></div></div>`;
+    }
+  });
+  T.addEventListener('change', (e) => {
+    if (e.target.dataset.kb) {
+      const id = e.target.dataset.kb, on = e.target.checked, d = docs().find((x) => x.id === id);
+      SL.save((s) => { if (on) delete s.kbOff[id]; else s.kbOff[id] = true; });
+      ingest(on ? { action: 'upsert', id, title: d.title, category: d.category, text: d.text } : { action: 'delete', id });
+    }
+    if (e.target.dataset.price) { const v = +e.target.value; if (v >= 0) { SL.save((s) => { s.overrides[e.target.dataset.price] = v; }); SL.toast('Price updated everywhere'); } }
+  });
+  T.addEventListener('dragstart', (e) => { const c = e.target.closest('[data-lead-id]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.leadId); });
+  T.addEventListener('dragover', (e) => { const col = e.target.closest('[data-col]'); if (col) { e.preventDefault(); col.classList.add('drop'); } });
+  T.addEventListener('dragleave', (e) => { const col = e.target.closest('[data-col]'); if (col) col.classList.remove('drop'); });
+  T.addEventListener('drop', (e) => { const col = e.target.closest('[data-col]'); if (!col) return; e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); SL.save((s) => { s.stages[id] = col.dataset.col; }); show(); });
+  show();
+})();
+</script>
+</body>
+</html>

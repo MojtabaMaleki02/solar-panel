@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .stepper { display: flex; gap: 8px; margin: 0 0 24px; flex-wrap: wrap; }
+  .stepper div { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-2); font-size: 14px; }
+  .stepper div + div::before { content: ''; width: 28px; height: 2px; background: var(--border); }
+  .stepper .n { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center; font-size: 12.5px; }
+  .stepper .on { color: var(--ink); } .stepper .on .n { border-color: var(--s1); color: var(--s1); }
+  .stepper .done .n { background: var(--good); border-color: var(--good); color: #fff; }
+  .opt { display: flex; gap: 14px; align-items: flex-start; border: 2px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; margin-bottom: 10px; }
+  .opt.on { border-color: var(--s1); background: color-mix(in srgb, var(--s1) 5%, var(--surface)); }
+  .opt input { margin-top: 4px; accent-color: var(--s1); }
+  .opt .r { margin-left: auto; text-align: right; font-weight: 700; white-space: nowrap; }
+  .sum .line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sum .line.total { font-weight: 700; font-size: 17px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; }
+  .review dl { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+  .review dt { color: var(--ink-2); } .review dd { margin: 0; }
+</style>
+</head>
+<body class="page" data-page="checkout">
+<main>
+  <div class="crumbs"><a href="/quote">Quote</a> / Checkout</div>
+  <h1>Checkout</h1>
+  <p class="lead">No payment now: you confirm your order, we visit your roof, and you get a fixed price before anything is charged.</p>
+  <div class="stepper" id="stepper"></div>
+  <div class="split">
+    <div class="card pad-lg" id="step"></div>
+    <aside class="card sticky sum" id="sum"></aside>
+  </div>
+</main>
+<script src="/static/app.js"></script>
+<script src="/static/assistant.js"></script>
+<script>
+(async () => {
+  const { $, esc, money, fmt } = SL;
+  const cat = await SL.catalog();
+  const anna = SL.isCustomer() ? await SL.customer() : null;
+  const t = SL.quoteTotals(cat);
+  const f = cat.financing;
+  let step = 0;
+  const form = { name: anna ? anna.name : '', email: anna ? anna.email : '', phone: anna ? anna.phone : '', address: anna ? anna.address : (SL.state().quote.check ? SL.state().quote.check.addr : ''),
+    pay: 'deposit', years: 10, agree: false };
+  const STEPS = ['Your details', 'Payment', 'Review'];
+
+  $('#sum').innerHTML = `<h2>Order summary</h2>${t.lines.map((l) => `<div class="line"><span>${esc(l.name)}</span><span>${money(l.amount)}</span></div>`).join('')}
+    ${t.discount ? `<div class="line" style="color:var(--good)"><span>${esc(t.promo.label)}</span><span>−${money(t.discount)}</span></div>` : ''}
+    <div class="line total"><span>Total, installed</span><span>${money(t.total)}</span></div>
+    ${t.monthlyExtras ? `<div class="line small muted"><span>Subscriptions</span><span>${money(t.monthlyExtras, 2)} / month</span></div>` : ''}
+    <a class="btn ghost small" href="/quote" style="margin-top:8px">Edit quote</a>`;
+
+  const payOpts = () => [
+    ['after', 'Pay after installation', 'Nothing now. The full amount is due 14 days after switch-on.', money(t.total)],
+    ['deposit', `${f.deposit_pct}% deposit`, 'Pay the deposit after the roof survey, the rest after switch-on.', money(t.total * f.deposit_pct / 100) + ' now'],
+    ['monthly', 'Monthly payments', `Spread the cost at ${f.apr_pct}% APR. Decision in minutes.`, money(SL.monthly(t.total, form.years, f.apr_pct)) + '/mo'],
+  ];
+  function draw() {
+    $('#stepper').innerHTML = STEPS.map((s, i) => `<div class="${i === step ? 'on' : i < step ? 'done' : ''}"><span class="n">${i < step ? '✓' : i + 1}</span>${s}</div>`).join('');
+    const el = $('#step');
+    if (step === 0) el.innerHTML = `<h2>Your details</h2><form id="f" class="form-grid" novalidate>
+      <label class="field wide">Full name<input name="name" value="${esc(form.name)}" required autocomplete="name"></label>
+      <label class="field">Email<input name="email" type="email" value="${esc(form.email)}" required autocomplete="email"></label>
+      <label class="field">Phone<input name="phone" type="tel" value="${esc(form.phone)}" autocomplete="tel"></label>
+      <label class="field wide">Installation address<input name="address" value="${esc(form.address)}" required autocomplete="street-address"><span class="help">Where the panels will go.</span></label>
+      <p class="small" id="err" style="color:var(--critical);margin:0" hidden></p>
+      <div class="wide row between"><a class="btn ghost" href="/quote">Back to quote</a><button class="btn primary">Continue</button></div></form>`;
+    if (step === 1) el.innerHTML = `<h2>How would you like to pay?</h2><div id="opts">${payOpts().map(([id, h, d, r]) => `<label class="opt ${form.pay === id ? 'on' : ''}">
+        <input type="radio" name="pay" value="${id}" ${form.pay === id ? 'checked' : ''}><div><b>${h}</b><div class="small muted">${d}</div>
+        ${id === 'monthly' ? `<div class="row small" style="margin-top:8px">Term: ${f.terms_years.map((y) => `<button type="button" class="chip ${form.years === y ? 'on' : ''}" data-years="${y}">${y} years</button>`).join('')}</div>` : ''}</div>
+        <span class="r">${r}</span></label>`).join('')}</div>
+      <div class="notice" style="margin:6px 0 18px">ℹ️ Demo: no payment is taken and no card details are asked for.</div>
+      <div class="row between"><button class="btn ghost" id="back">Back</button><button class="btn primary" id="next">Continue</button></div>`;
+    if (step === 2) {
+      const p = payOpts().find((o) => o[0] === form.pay);
+      el.innerHTML = `<h2>Review your order</h2><div class="review"><dl>
+        <dt>Name</dt><dd>${esc(form.name)}</dd><dt>Email</dt><dd>${esc(form.email)}</dd><dt>Phone</dt><dd>${esc(form.phone || '–')}</dd><dt>Address</dt><dd>${esc(form.address)}</dd>
+        <dt>System</dt><dd>${esc(t.pkg.name)}, ${fmt(t.kwp, 1)} kWp (${t.panels} panels)</dd><dt>Payment</dt><dd>${esc(p[1])}${form.pay === 'monthly' ? `, ${form.years} years` : ''} · ${p[3]}</dd></dl></div>
+        <hr class="divider"><h3>What happens next</h3><ol class="small muted" style="padding-left:18px"><li>We call you within 1 working day to book the roof survey.</li><li>After the survey you get a fixed price. You can still cancel then, free of charge.</li><li>Installation 4–8 weeks after you confirm.</li></ol>
+        <label class="row small" style="margin:14px 0"><input type="checkbox" id="agree" ${form.agree ? 'checked' : ''} style="accent-color:var(--s1)"> I agree to the terms and the privacy policy (demo).</label>
+        <div class="row between"><button class="btn ghost" id="back">Back</button><button class="btn primary" id="place" ${form.agree ? '' : 'disabled'}>Place order</button></div>`;
+    }
+  }
+  $('#step').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target); Object.assign(form, Object.fromEntries(fd));
+    const missing = ['name', 'email', 'address'].filter((k) => !form[k].trim());
+    if (missing.length || !/^\S+@\S+\.\S+$/.test(form.email)) { $('#err').hidden = false; $('#err').textContent = missing.length ? 'Please fill in your name, email and address.' : 'Please check your email address.'; return; }
+    step = 1; draw();
+  });
+  $('#step').addEventListener('change', (e) => {
+    if (e.target.name === 'pay') { form.pay = e.target.value; draw(); }
+    if (e.target.id === 'agree') { form.agree = e.target.checked; $('#place').disabled = !form.agree; }
+  });
+  $('#step').addEventListener('click', (e) => {
+    const y = e.target.closest('[data-years]'); if (y) { e.preventDefault(); form.years = +y.dataset.years; form.pay = 'monthly'; draw(); }
+    if (e.target.closest('#back')) { step--; draw(); }
+    if (e.target.closest('#next')) { step = 2; draw(); }
+    if (e.target.closest('#place')) placeOrder();
+  });
+  function placeOrder() {
+    const id = 'SL-' + (26400 + Math.floor(Math.random() * 500));
+    const today = SL.today();
+    SL.save((s) => {
+      s.orders.unshift({ id, title: `Solar system ${fmt(t.kwp, 1)} kWp (${t.pkg.name})` + t.lines.slice(1).map((l) => ' + ' + l.name).join(''), date: today, total: Math.round(t.total), status: 'Survey to be booked', isNew: true,
+        steps: [{ name: 'Order placed', date: today, done: true }, { name: 'Roof survey', date: null, done: false, note: 'We call you within 1 working day' }, { name: 'Fixed-price offer', date: null, done: false }, { name: 'Grid registration', date: null, done: false }, { name: 'Installation', date: null, done: false }, { name: 'Switch-on', date: null, done: false }] });
+      s.leads.unshift({ id: 'L-' + (950 + s.leads.length), name: form.name, city: form.address.split(',').slice(-1)[0].trim() || 'Aachen', kwp: +t.kwp.toFixed(1), value: Math.round(t.total), stage: 'offer', source: 'Website checkout', date: today });
+      if (s.role !== 'customer') { s.role = 'customer'; s.profile = { name: form.name, first_name: form.name.split(' ')[0], email: form.email, phone: form.phone, address: form.address }; }
+      s.quote = { kwp: 6, pkg: 'comfort', addons: {}, promo: null, check: null };
+    });
+    sessionStorage.removeItem('sl-chat');
+    $('#stepper').innerHTML = '';
+    $('#step').innerHTML = `<div style="text-align:center;padding:20px 0"><div style="font-size:44px">🎉</div><h2>Thank you, ${esc(form.name.split(' ')[0])}!</h2>
+      <p class="muted">Order <b>${id}</b> is confirmed. We'll call you within 1 working day to book your roof survey. A confirmation is on its way to ${esc(form.email)} (demo: nothing is sent).</p>
+      <div class="row" style="justify-content:center;margin-top:16px"><a class="btn primary" href="/account#orders">Track my order</a><a class="btn" href="/shop">Back to shop</a></div></div>`;
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

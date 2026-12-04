@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Solar check</title>
+<title>Solar check · Sunlane (demo)</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/app.css">
 <style>
   :root {
     --surface: #ffffff; --surface-2: #f3f3f1; --ink: #191919; --ink-2: #666666; --border: rgba(11,11,11,.12);
@@ -104,9 +105,18 @@
   .area-box { background: color-mix(in srgb, #f2a600 12%, var(--surface)); border-radius: 9px; padding: 10px 12px; margin: 12px 0; font-size: 13px; }
   .area-box b { font-variant-numeric: tabular-nums; }
   .linkbtn { all: unset; color: var(--s1); cursor: pointer; font-weight: 600; }
+
+  /* room for the shared header */
+  #map { top: var(--header); }
+  .search { top: calc(var(--header) + 14px) !important; }
+  .tools { top: calc(var(--header) + 66px) !important; }
+  .panel { top: calc(var(--header) + 14px) !important; }
+  @media (max-width: 800px) { .panel { top: auto !important; } }
+  .quote-cta { display: flex; gap: 8px; margin: 12px 0 4px; flex-wrap: wrap; }
+  .quote-cta .btn { flex: 1; }
 </style>
 </head>
-<body>
+<body class="map-page" data-page="map">
 <div id="map"></div>
 
 <div class="search">
@@ -136,6 +146,7 @@
 </aside>
 
 <script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/app.js"></script>
 <script>
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -183,6 +194,7 @@ const curSym = () => new Intl.NumberFormat('en-US', { style: 'currency', currenc
 const map = L.map('map', { zoomControl: false }).setView([50.7753, 6.0839], 16);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 let marker = null, place = null, data = null, request = 0;
+let lastView = null;      // the result on screen, for the assistant
 let area = null;          // { layer, latlngs, footprint } - the surface drawn by the user
 let drawMode = null, drawPts = [], drawTemp = null, justDrew = 0;
 const AREA_STYLE = { color: '#f2a600', weight: 2.5, fillColor: '#f2a600', fillOpacity: 0.28, interactive: false };
@@ -405,6 +417,8 @@ function render() {
       (${fmt(d.best.tilt)}° facing ${dirName(d.best.azimuth)}). ${best && best.key !== setup.facing ? `A ${best.label.toLowerCase()}-facing roof would produce ${fmt((best.kwh / m.kwh - 1) * 100)}% more.` : ''}</div>`;
   }
   const addr = d.place.address ? d.place.address.split(',').slice(0, 3).join(',') : 'Selected spot';
+  lastView = { addr, size, e, verdict: v, kwhPerKwp: m.kwh };
+  setTimeout(() => window.SLAssistant && SLAssistant.contextChanged());
 
   $('#panel').innerHTML = `
     <h1>${esc(addr)}</h1>
@@ -415,6 +429,7 @@ function render() {
       <b>Your surface:</b> ${fmt(size.footprint)} m² seen from above${size.tilt ? `, ${fmt(size.surface)} m² of roof at ${fmt(size.tilt)}° tilt` : ''}.
       Using ${setup.usable}% of it (${fmt(size.usable)} m²) fits <b>${fmt(size.panels)} panels</b> = <b>${fmt(size.kwp, 1)} kWp</b>.
       <button class="linkbtn" id="clear3">Clear</button></div>` : ''}
+    <div class="quote-cta"><button class="btn primary" id="to-quote">Get a quote for ${fmt(size.kwp, 1)} kWp</button><button class="btn" id="ask-ai">Ask about this result</button></div>
     <div class="figures">
       ${fig('Electricity per year', fmt(e.kwh), 'kWh')}
       ${fig('Installation cost', cur(e.cost))}
@@ -496,6 +511,11 @@ function render() {
   if (m.daily) drawDaily(m.daily, size.kwp);
   drawBalance(e);
   if ($('#clear3')) $('#clear3').addEventListener('click', () => clearArea(true));
+  $('#to-quote').addEventListener('click', () => {
+    SL.save((s) => { s.quote.kwp = +size.kwp.toFixed(1); s.quote.check = { addr, kwhPerKwp: m.kwh }; s.quote.touched = true; });
+    location.href = '/quote';
+  });
+  $('#ask-ai').addEventListener('click', () => SLAssistant.ask(`Why ${e.payback === Infinity ? "won't this pay back" : fmt(e.payback, e.payback < 10 ? 1 : 0) + ' years to pay back'}?`));
   if ($('#reset-prices')) $('#reset-prices').addEventListener('click', () => {
     Object.keys(overrides).forEach((k) => delete overrides[k]);
     save(); applySettings(cfg); render();
@@ -688,5 +708,6 @@ function drawBalance(e) {
     (i) => i === 0 ? `Start: <b>${eur(-e.cost)}</b> installation` : `After year ${i}: <b>${eur(pts[i][1])}</b>`);
 }
 </script>
+<script src="/static/assistant.js"></script>
 </body>
 </html>

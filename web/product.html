@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .pd { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: start; }
+  @media (max-width: 860px) { .pd { grid-template-columns: 1fr; } }
+  .pd .art { aspect-ratio: 4 / 3; border-radius: 16px; }
+  .thumbs { display: flex; gap: 8px; margin-top: 10px; }
+  .thumbs > div { width: 72px; border-radius: 9px; cursor: pointer; opacity: .6; }
+  .thumbs > div.on { opacity: 1; outline: 2px solid var(--s1); outline-offset: 2px; }
+  .thumbs .art { aspect-ratio: 1; border-radius: 9px; }
+  .buy { display: flex; gap: 10px; align-items: center; margin: 18px 0; flex-wrap: wrap; }
+  .perks { display: grid; gap: 8px; font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+  .perks div { display: flex; gap: 8px; align-items: center; }
+  .perks svg { color: var(--good); flex: none; }
+  .review { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .review:last-child { border-bottom: 0; }
+</style>
+</head>
+<body class="page" data-page="product">
+<main id="main"><div class="empty">Loading…</div></main>
+<script src="/static/app.js"></script>
+<script>
+// Tell the assistant which product is on screen before it starts.
+window.SL_PAGE = {};
+</script>
+<script>
+(async () => {
+  const { $, esc, money } = SL;
+  const cat = await SL.catalog();
+  const p = cat.byId[SL.param('id')] || cat.products[0];
+  SL_PAGE.product = p;
+  document.title = p.name + ' · Sunlane (demo)';
+  const catName = cat.categories.find((c) => c.id === p.category).name;
+  const tick = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg>';
+  const reviews = [
+    ['Markus, Aachen', 5, 'Installed in one day, the team was tidy and explained everything. Works exactly as promised.'],
+    ['Julia, Cologne', 4, 'Very happy with it. The app could show a bit more detail, but the hardware is great.'],
+    ['Stefan, Düren', 5, 'Good value. The assistant on the website answered most of my questions before the survey.'],
+  ];
+  let qty = p.unit === 'panel' ? 10 : 1;
+  $('#main').innerHTML = `
+    <div class="crumbs"><a href="/shop">Shop</a> / <a href="/shop?cat=${p.category}">${catName}</a> / ${esc(p.name)}</div>
+    <div class="pd">
+      <div><div id="big">${SL.art(p.category)}</div>
+        <div class="thumbs">${[0, 1, 2].map((i) => `<div data-i="${i}" class="${i ? '' : 'on'}">${SL.art(i === 2 ? 'package' : p.category)}</div>`).join('')}</div></div>
+      <div>
+        ${p.badge ? `<span class="pill brand">${esc(p.badge)}</span>` : ''}
+        <h1 style="margin-top:8px">${esc(p.name)}</h1>
+        <div class="small"><span class="stars">${SL.stars(p.rating)}</span> <a href="#reviews">${p.rating} · ${p.reviews} reviews</a></div>
+        <p>${esc(p.description)}</p>
+        <div class="price" style="font-size:28px">${money(p.price)} <span class="unit">${SL.unit(p.unit)}</span></div>
+        <div class="small muted">${SL.recurring(p) ? 'Cancel any time.' : 'Including installation by our own team.'}</div>
+        <div class="buy">
+          ${SL.recurring(p) ? '' : `<div class="qty"><button id="minus" aria-label="Fewer">−</button><span id="qty">${qty}</span><button id="plus" aria-label="More">+</button></div>`}
+          <button class="btn primary" id="add">Add to quote</button>
+          <button class="btn" id="ask">Ask about this product</button>
+        </div>
+        <div class="perks"><div>${tick} Installed by certified Sunlane technicians</div><div>${tick} ${esc(p.specs.Warranty || 'Full warranty')}</div><div>${tick} Free roof survey before you commit</div></div>
+      </div>
+    </div>
+    <div class="grid cols-2" style="margin-top:40px">
+      <div class="card"><h2>Specifications</h2><table class="table">${Object.entries(p.specs).map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>
+      <div class="card" id="reviews"><h2>Reviews</h2>${reviews.map(([n, r, t]) => `<div class="review"><div class="row between"><b>${n}</b><span class="stars">${SL.stars(r)}</span></div><div class="small muted" style="margin-top:4px">${t}</div></div>`).join('')}</div>
+    </div>
+    ${p.compatible.length ? `<h2 style="margin-top:40px">Works well with</h2><div class="grid cols-4">${p.compatible.map((id) => SL.productCard(cat.byId[id])).join('')}</div>` : ''}`;
+  if (!SL.recurring(p)) {
+    $('#minus').addEventListener('click', () => { qty = Math.max(1, qty - 1); $('#qty').textContent = qty; });
+    $('#plus').addEventListener('click', () => { qty += 1; $('#qty').textContent = qty; });
+  }
+  $('#add').addEventListener('click', () => SL.addToQuote(p.id, qty));
+  $('#ask').addEventListener('click', () => SLAssistant.ask(`Is the ${p.name} right for me?`));
+  SL.$$('.thumbs > div').forEach((t) => t.addEventListener('click', () => { SL.$$('.thumbs > div').forEach((x) => x.classList.remove('on')); t.classList.add('on'); $('#big').innerHTML = t.innerHTML; }));
+  const s = document.createElement('script'); s.src = '/static/assistant.js'; document.body.appendChild(s); // after the product is known
+})();
+</script>
+</body>
+</html>

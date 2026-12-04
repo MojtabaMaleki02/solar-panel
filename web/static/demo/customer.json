@@ -1,0 +1,50 @@
+{
+  "name": "Anna Becker",
+  "first_name": "Anna",
+  "email": "anna.becker@example.com",
+  "phone": "+49 151 0000000",
+  "address": "Lindenweg 12, 52062 Aachen",
+  "since": "2025-06-12",
+  "system": { "kwp": 7.2, "panels": 16, "panel": "Aurora 450 Full Black", "inverter": "Flux 10 Hybrid Inverter", "battery": "Vault 5 Battery",
+              "installed": "2025-06-12", "yearly_kwh": 7450, "self_use_pct": 68, "status": "Producing normally" },
+  "orders": [
+    { "id": "SL-26311", "title": "Charge 11 Wallbox", "date": "2026-11-20", "total": 899, "status": "Installation scheduled",
+      "steps": [
+        { "name": "Order placed", "date": "2026-11-20", "done": true },
+        { "name": "Remote check of your fuse box", "date": "2026-11-24", "done": true },
+        { "name": "Installation", "date": "2026-12-15", "done": false, "note": "Technician: Jonas M., 8:00–12:00" },
+        { "name": "Switch-on and app setup", "date": "2026-12-15", "done": false }
+      ] },
+    { "id": "SL-24817", "title": "Solar system 7.2 kWp (Comfort) + Vault 5", "date": "2025-04-28", "total": 13930, "status": "Completed",
+      "steps": [
+        { "name": "Order placed", "date": "2025-04-28", "done": true },
+        { "name": "Roof survey", "date": "2025-05-06", "done": true },
+        { "name": "Grid registration", "date": "2025-05-20", "done": true },
+        { "name": "Installation", "date": "2025-06-10", "done": true },
+        { "name": "Switch-on", "date": "2025-06-12", "done": true }
+      ] }
+  ],
+  "documents": [
+    { "name": "Annual report 2025", "type": "Report", "date": "2026-01-15", "size": "1.2 MB" },
+    { "name": "Order confirmation SL-26311 (wallbox)", "type": "Order", "date": "2026-11-20", "size": "180 KB" },
+    { "name": "Invoice SL-24817", "type": "Invoice", "date": "2025-06-14", "size": "240 KB" },
+    { "name": "Warranty certificate: panels", "type": "Warranty", "date": "2025-06-12", "size": "310 KB" },
+    { "name": "Warranty certificate: inverter and battery", "type": "Warranty", "date": "2025-06-12", "size": "290 KB" },
+    { "name": "Grid registration confirmation", "type": "Grid", "date": "2025-05-20", "size": "150 KB" },
+    { "name": "Offer SL-24817 (signed)", "type": "Order", "date": "2025-04-28", "size": "420 KB" }
+  ],
+  "tickets": [
+    { "id": "T-1077", "subject": "App shows no data since Sunday", "status": "Waiting for us", "created": "2026-11-30", "updated": "2026-12-01",
+      "messages": [
+        { "from": "Anna Becker", "date": "2026-11-30", "text": "Since Sunday the app shows 0 kWh. The inverter display looks normal." },
+        { "from": "Sunlane assistant", "date": "2026-11-30", "text": "Your inverter reports normally, but the data upload stopped on 29 Nov. This is usually the Wi-Fi connection. I've passed this to our support team with the inverter logs." },
+        { "from": "Marie (Sunlane support)", "date": "2026-12-01", "text": "Thanks Anna, we can see the inverter lost its Wi-Fi connection. We'll send you a short guide to reconnect it, or we can do it remotely tomorrow morning." }
+      ] },
+    { "id": "T-1042", "subject": "Inverter shows error E-21", "status": "Resolved", "created": "2026-03-08", "updated": "2026-03-09",
+      "messages": [
+        { "from": "Anna Becker", "date": "2026-03-08", "text": "The inverter shows E-21 this morning." },
+        { "from": "Sunlane assistant", "date": "2026-03-08", "text": "E-21 means the grid voltage was briefly too high. The inverter restarts by itself; yours restarted at 09:14 and is producing again." }
+      ] }
+  ],
+  "referral": { "code": "ANNA-7K2", "joined": 2, "pending": 1, "earned": 500, "per_friend": 250 }
+}

@@ -29,3 +29,8 @@ TILE_MAX_NATIVE_ZOOM = int(_env('SOLAR_TILE_MAX_NATIVE_ZOOM', '19'))
 LABELS_URL = _env('SOLAR_LABELS_URL',
                   'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}')
 MAP_START = [float(x) for x in _env('SOLAR_MAP_START', '50.7753,6.0839,16').split(',')]
+
+# Langflow, which runs the AI features (see data/ai.json and docs/langflow-flows.md). Without a URL,
+# every AI feature runs in demo mode. Keep the API key out of git: set it in the environment.
+LANGFLOW_URL = _env('SOLAR_LANGFLOW_URL', '')
+LANGFLOW_API_KEY = _env('SOLAR_LANGFLOW_API_KEY', '')

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .promo { display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap: wrap; background: linear-gradient(120deg, #fff2cc, #ffe0a0); color: #3d2c00; border-radius: var(--radius); padding: 18px 22px; margin-bottom: 28px; }
+  .promo b { font-size: 17px; }
+  .pkg { display: flex; flex-direction: column; gap: 8px; }
+  .pkg .top { display: flex; justify-content: space-between; align-items: center; }
+  .pkg ul { margin: 4px 0 8px; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; flex: 1; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 34px 0 18px; }
+  .toolbar .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .toolbar .input { width: 220px; }
+  .toolbar select.input { width: auto; }
+</style>
+</head>
+<body class="page" data-page="shop">
+<main>
+  <h1>Shop</h1>
+  <p class="lead">Panels, batteries, chargers and services, installed by our own team. Add what you like to your quote; nothing is charged until you sign.</p>
+
+  <div class="promo"><div><b>Welcome offer: 5% off your first system</b><div class="small">Use code WELCOME5 in your quote. Ends 31 December.</div></div>
+    <button class="btn" id="apply-promo">Apply to my quote</button></div>
+
+  <h2>Complete packages</h2>
+  <div class="grid cols-3" id="packages"></div>
+
+  <div class="toolbar">
+    <div class="chips" id="cats" role="tablist" aria-label="Category"></div>
+    <input class="input" id="q" type="search" placeholder="Search products" aria-label="Search products">
+    <select class="input" id="sort" aria-label="Sort"><option value="pop">Most popular</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="rating">Best rated</option></select>
+  </div>
+  <div class="grid cols-4" id="grid"></div>
+  <div class="empty" id="none" hidden>No products match. <button class="btn ghost" id="clear">Clear filters</button></div>
+</main>
+<script src="/static/app.js"></script>
+<script src="/static/assistant.js"></script>
+<script>
+(async () => {
+  const { $, esc, money } = SL;
+  const cat = await SL.catalog();
+  let sel = SL.param('cat') || 'all';
+  $('#packages').innerHTML = cat.packages.map((p) => `<div class="card pkg">
+    <div class="top"><h3>${p.name}</h3>${p.badge ? `<span class="pill brand">${p.badge}</span>` : ''}</div>
+    <div class="muted small">${esc(p.summary)}</div>
+    <div class="price" style="font-size:20px">${money(p.per_kwp)} <span class="unit">per kWp${p.fixed ? ' + ' + money(p.fixed) : ''}</span></div>
+    <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+    <a class="btn ${p.badge ? 'primary' : ''} block" href="/quote?pkg=${p.id}">Configure ${p.name}</a></div>`).join('');
+  $('#cats').innerHTML = [['all', 'All']].concat(cat.categories.map((c) => [c.id, c.name]))
+    .map(([id, n]) => `<button class="chip" data-cat="${id}" role="tab">${n}</button>`).join('');
+  function draw() {
+    const q = $('#q').value.trim().toLowerCase(), sort = $('#sort').value;
+    let list = cat.products.filter((p) => (sel === 'all' || p.category === sel) && (!q || (p.name + ' ' + p.short + ' ' + p.description).toLowerCase().includes(q)));
+    const by = { pop: (a, b) => b.reviews - a.reviews, low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, rating: (a, b) => b.rating - a.rating };
+    list.sort(by[sort]);
+    $('#grid').innerHTML = list.map(SL.productCard).join('');
+    $('#none').hidden = list.length > 0;
+    SL.$$('#cats .chip').forEach((c) => { c.classList.toggle('on', c.dataset.cat === sel); c.setAttribute('aria-selected', c.dataset.cat === sel); });
+  }
+  $('#cats').addEventListener('click', (e) => { const c = e.target.closest('[data-cat]'); if (c) { sel = c.dataset.cat; history.replaceState(null, '', sel === 'all' ? '/shop' : '/shop?cat=' + sel); draw(); } });
+  $('#q').addEventListener('input', draw); $('#sort').addEventListener('change', draw);
+  $('#clear').addEventListener('click', () => { sel = 'all'; $('#q').value = ''; draw(); });
+  $('#apply-promo').addEventListener('click', () => { SL.save((s) => { s.quote.promo = 'WELCOME5'; s.quote.touched = true; }); SL.toast('WELCOME5 applied: 5% off', '<a href="/quote">View quote</a>'); });
+  draw();
+})();
+</script>
+</body>
+</html>

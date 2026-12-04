@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My account · Sunlane (demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5' fill='%23f2a600'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 3px; }
+  .seg button { all: unset; cursor: pointer; padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .bars div .tip { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); font-size: 11.5px; padding: 3px 7px; border-radius: 5px; white-space: nowrap; z-index: 2; }
+  .bars div:hover .tip { display: block; }
+  .order { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 14px; }
+  .order summary { list-style: none; cursor: pointer; padding: 16px 18px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .order summary::-webkit-details-marker { display: none; }
+  .order[open] summary { border-bottom: 1px solid var(--border); }
+  .order .body { padding: 18px; }
+  .ticket-row { cursor: pointer; }
+  .ticket-row:hover td { background: var(--surface-2); }
+  .thread .m { padding: 12px 14px; border-radius: 12px; background: var(--surface-2); margin-bottom: 10px; }
+  .thread .m.me { background: color-mix(in srgb, var(--s1) 10%, var(--surface)); }
+  .thread .who { font-size: 12.5px; color: var(--ink-2); margin-bottom: 3px; }
+  .pref { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 16px; }
+  .pref:last-child { border-bottom: 0; }
+  .code { font: 700 24px ui-monospace, monospace; letter-spacing: .08em; }
+  .signin { max-width: 440px; margin: 40px auto; text-align: center; }
+</style>
+</head>
+<body class="page" data-page="account">
+<main id="main"></main>
+<script src="/static/app.js"></script>
+<script src="/static/assistant.js"></script>
+<script>
+(async () => {
+  const { $, esc, money, fmt } = SL;
+  if (!SL.isCustomer()) {
+    $('#main').innerHTML = `<div class="card pad-lg signin"><h1>My account</h1><p class="muted">See your system's production, track orders, download documents and get support.</p>
+      <button class="btn primary block" id="demo-in">Sign in as demo customer (Anna)</button>
+      <p class="small muted" style="margin-top:14px">Demo: there are no real accounts. Placing an order at checkout also signs you in.</p></div>`;
+    $('#demo-in').addEventListener('click', () => { SL.save((s) => { s.role = 'customer'; }); sessionStorage.removeItem('sl-chat'); location.reload(); });
+    return;
+  }
+  const c = await SL.customer();
+  const TABS = [['overview', 'My system'], ['orders', 'Orders'], ['documents', 'Documents'], ['support', 'Support'], ['referrals', 'Refer a friend'], ['settings', 'Settings']];
+  const open = c.tickets.filter((t) => t.status !== 'Resolved').length;
+  $('#main').innerHTML = `<div class="hello"><div><h1>Hi ${esc(c.first_name)}</h1><div class="muted">${esc(c.address)} · customer since ${SL.date(c.since, { month: 'long', year: 'numeric' })}</div></div>
+      <a class="btn" href="/shop">Add to your system</a></div>
+    <div class="tabs" role="tablist">${TABS.map(([id, n]) => `<button data-tab="${id}" role="tab">${n}${id === 'support' && open ? ` <span class="pill blue">${open}</span>` : ''}${id === 'orders' && c.orders.some((o) => o.isNew) ? ' <span class="pill good">New</span>' : ''}</button>`).join('')}</div>
+    <div id="tab"></div>`;
+
+  /* fake production: seasonal curve for a 7.2 kWp system in Aachen, with day-to-day weather */
+  const rnd = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  const season = [0.32, 0.5, 0.85, 1.2, 1.4, 1.45, 1.45, 1.3, 1.0, 0.68, 0.38, 0.26];
+  const day = (d) => 7.2 * 2.75 * season[d.getMonth()] * (0.35 + rnd(d.getDate() + d.getMonth() * 31) * 0.9);
+  const lastDays = Array.from({ length: 30 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return { label: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), kwh: day(d) }; });
+  const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 11 + i, 15); return { label: d.toLocaleDateString('en-GB', { month: 'short' }), kwh: 7450 / 12 * season[d.getMonth()] / 0.904 * (0.92 + rnd(i) * 0.16) }; });
+  let range = 'days';
+
+  const R = {
+    overview() {
+      const today = lastDays[29].kwh, month = lastDays.slice(-new Date().getDate()).reduce((a, d) => a + d.kwh, 0), year = months.reduce((a, d) => a + d.kwh, 0);
+      const next = c.orders.find((o) => o.status !== 'Completed');
+      const bookings = SL.state().bookings;
+      return `<div class="notice good" style="margin-bottom:18px">✅ <div><b>Your system is producing normally.</b> <span class="muted">Last data: today, 2 minutes ago. Battery 64% charged.</span></div></div>
+        <div class="grid cols-4">
+          ${[['Today', fmt(today, 1) + ' kWh', 'Cloudy in Aachen'], ['This month', fmt(month) + ' kWh', 'December is the darkest month'], ['Last 12 months', fmt(year) + ' kWh', '↑ 3% above forecast', 'up'], ['Saved in 12 months', money(year * 0.68 * 0.30 + year * 0.32 * 0.08), fmt(year * 0.38 / 1000, 1) + ' t CO₂ avoided']]
+            .map(([l, v, s, cls]) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div><div class="sub ${cls || ''}">${s}</div></div>`).join('')}
+        </div>
+        <div class="split" style="margin-top:16px">
+          <div class="card"><div class="chart-head"><h2 style="margin:0">Production</h2><div class="seg"><button data-range="days" class="${range === 'days' ? 'on' : ''}">30 days</button><button data-range="months" class="${range === 'months' ? 'on' : ''}">12 months</button></div></div>
+            ${chart(range === 'days' ? lastDays : months)}</div>
+          <div class="stack">
+            <div class="card"><h2>Coming up</h2>
+              ${next ? `<div class="row between"><div><b>${esc(next.title)}</b><div class="small muted">${esc((next.steps.find((s) => !s.done) || {}).name || '')}: ${esc((next.steps.find((s) => !s.done) || {}).note || 'date to be confirmed')}</div></div></div>` : ''}
+              ${bookings.map((b) => `<hr class="divider"><div><b>Roof survey</b><div class="small muted">${esc(b.slot)} · ${esc(b.addr)}</div></div>`).join('')}
+              <button class="btn small" style="margin-top:12px" data-ask="I need to reschedule">Reschedule</button></div>
+            <div class="card"><h2>Your system</h2><table class="table small">
+              ${[['Size', `${c.system.kwp} kWp · ${c.system.panels} panels`], ['Panels', c.system.panel], ['Inverter', c.system.inverter], ['Battery', c.system.battery], ['Installed', SL.date(c.system.installed)], ['Own use', c.system.self_use_pct + '%']].map(([k, v]) => `<tr><td class="muted">${k}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>
+            <div class="card" style="background:color-mix(in srgb, var(--brand) 12%, var(--surface))"><span class="pill brand">Suggested for you</span>
+              <h3 style="margin-top:10px">Double your battery</h3><p class="small muted">You sell about 2,400 kWh a year at €0.08. A second Vault 5 module would let you use about 900 kWh of it yourself instead, saving ~€200 a year.</p>
+              <div class="row"><button class="btn small primary" data-add="vault-5">Add to quote</button><button class="btn small ghost" data-ask="Would a second battery help me?">Ask why</button></div></div>
+          </div></div>`;
+    },
+    orders() {
+      const bookings = SL.state().bookings;
+      return (bookings.length ? `<div class="card" style="margin-bottom:16px"><h2>Appointments</h2>${bookings.map((b) => `<div class="row between" style="padding:6px 0"><div><b>Roof survey</b> · ${esc(b.slot)}<div class="small muted">${esc(b.addr)}</div></div><span class="pill blue">Booked</span></div>`).join('')}</div>` : '')
+        + c.orders.map((o, i) => {
+          const done = o.steps.filter((s) => s.done).length, nextI = o.steps.findIndex((s) => !s.done);
+          return `<details class="order" ${i === 0 ? 'open' : ''}><summary><div style="flex:1;min-width:200px"><b>${esc(o.title)}</b><div class="small muted">${o.id} · ordered ${SL.date(o.date)}</div></div>
+            <span class="pill ${o.status === 'Completed' ? 'good' : 'blue'}">${esc(o.status)}</span><span class="price">${money(o.total)}</span></summary>
+            <div class="body"><div class="small muted" style="margin-bottom:12px">${done} of ${o.steps.length} steps done</div>
+            <ul class="timeline">${o.steps.map((s, j) => `<li class="${s.done ? 'done' : j === nextI ? 'next' : ''}"><span class="dot">${s.done ? '✓' : ''}</span><div class="t">${esc(s.name)}</div>
+              <div class="d">${s.date ? SL.date(s.date) : ''}${s.note ? (s.date ? ' · ' : '') + esc(s.note) : ''}${!s.date && !s.note ? 'To be scheduled' : ''}</div></li>`).join('')}</ul>
+            <div class="row wrap">${o.status !== 'Completed' ? '<button class="btn small" data-ask="I need to reschedule">Reschedule</button>' : ''}<button class="btn small" data-doc="Order confirmation ${o.id}">Order confirmation</button><button class="btn small ghost" data-ask="Where is my order?">Ask about this order</button></div></div></details>`;
+        }).join('');
+    },
+    documents() {
+      return `<div class="card"><table class="table"><tr><th>Document</th><th>Type</th><th>Date</th><th></th></tr>
+        ${c.documents.map((d) => `<tr><td><b>${esc(d.name)}</b><div class="small muted">PDF · ${d.size}</div></td><td><span class="pill">${d.type}</span></td><td>${SL.date(d.date)}</td><td class="num"><button class="btn small" data-doc="${esc(d.name)}">Download</button></td></tr>`).join('')}</table></div>`;
+    },
+    support() {
+      const id = location.hash.split('/')[1];
+      const t = id && c.tickets.find((x) => x.id === id);
+      if (t) return `<a class="btn ghost small" href="#support">← All tickets</a>
+        <div class="card" style="margin-top:10px"><div class="row between wrap"><div><h2 style="margin:0">${esc(t.subject)}</h2><div class="small muted">${t.id} · opened ${SL.date(t.created)}</div></div><span class="pill ${t.status === 'Resolved' ? 'good' : 'warn'}">${t.status}</span></div>
+          <hr class="divider"><div class="thread">${t.messages.map((m) => `<div class="m ${m.from === c.name ? 'me' : ''}"><div class="who"><b>${esc(m.from)}</b> · ${SL.date(m.date)}</div>${esc(m.text)}</div>`).join('')}</div>
+          ${t.status !== 'Resolved' ? `<form id="reply" class="stack" style="margin-top:14px"><label class="field">Reply<textarea name="text" placeholder="Write a reply…" required></textarea></label>
+            <div class="row"><button class="btn primary">Send reply</button><button type="button" class="btn" id="attach">Attach photo</button></div></form>` : ''}</div>`;
+      return `<div class="row between wrap" style="margin-bottom:14px"><div class="muted">Most questions are answered right away by the assistant. For anything else, open a ticket.</div>
+          <div class="row"><button class="btn" data-ask="Something is broken">Ask the assistant</button><button class="btn primary" id="new-ticket">New ticket</button></div></div>
+        <div class="card"><table class="table"><tr><th>Ticket</th><th>Status</th><th>Last update</th></tr>
+        ${c.tickets.map((t) => `<tr class="ticket-row" data-ticket="${t.id}"><td><b>${esc(t.subject)}</b><div class="small muted">${t.id}</div></td><td><span class="pill ${t.status === 'Resolved' ? 'good' : 'warn'}">${t.status}</span></td><td>${SL.date(t.updated)}</td></tr>`).join('')}</table></div>
+        <div class="grid cols-3" style="margin-top:16px">
+          <a class="card" href="/help?a=monitoring" style="text-decoration:none;color:inherit"><b>The app shows no data</b><div class="small muted">Reconnect the inverter's Wi-Fi</div></a>
+          <a class="card" href="/help?a=warranty" style="text-decoration:none;color:inherit"><b>Warranty terms</b><div class="small muted">What's covered and for how long</div></a>
+          <div class="card"><b>Call us</b><div class="small muted">Mon–Fri 8:00–18:00<br>+49 241 000 000 (demo)</div></div></div>`;
+    },
+    referrals() {
+      const r = c.referral;
+      return `<div class="split"><div class="card pad-lg"><h2>Give €${r.per_friend}, get €${r.per_friend}</h2>
+          <p class="muted">When a friend gets solar with Sunlane using your code, they get €${r.per_friend} off and you get €${r.per_friend}, paid to your bank account after their switch-on.</p>
+          <div class="row wrap" style="margin:18px 0"><span class="code">${r.code}</span><button class="btn" id="copy">Copy code</button></div>
+          <form class="row wrap" id="invite"><input class="input" type="email" placeholder="Friend's email" style="max-width:280px" required aria-label="Friend's email"><button class="btn primary">Send invite</button></form></div>
+        <div class="card"><h2>Your referrals</h2>${[['Friends joined', r.joined], ['In progress', r.pending], ['You earned', money(r.earned)]].map(([k, v]) => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--border)"><span class="muted">${k}</span><b>${v}</b></div>`).join('')}
+          <div class="small muted" style="margin-top:12px">Lukas W. – installed · Mia S. – installed · Jan K. – survey booked</div></div></div>`;
+    },
+    settings() {
+      const n = SL.state().notif;
+      return `<div class="split"><form class="card pad-lg" id="profile"><h2>Personal details</h2><div class="form-grid">
+          <label class="field wide">Name<input name="name" value="${esc(c.name)}"></label><label class="field">Email<input name="email" type="email" value="${esc(c.email)}"></label>
+          <label class="field">Phone<input name="phone" value="${esc(c.phone)}"></label><label class="field wide">Address<input name="address" value="${esc(c.address)}"></label>
+          <div class="wide"><button class="btn primary">Save changes</button></div></div></form>
+        <div class="card"><h2>Notifications</h2>${[['email', 'Email updates about orders'], ['sms', 'Text message before appointments'], ['reports', 'Monthly production report'], ['offers', 'Offers and news']].map(([k, l]) => `<div class="pref"><span>${l}</span><label class="switch"><input type="checkbox" data-notif="${k}" ${n[k] ? 'checked' : ''}><span></span></label></div>`).join('')}
+          <hr class="divider"><button class="btn small danger" id="moving">I'm moving house</button></div></div>`;
+    },
+  };
+  function chart(data) {
+    const max = Math.max(...data.map((d) => d.kwh));
+    return `<div class="bars">${data.map((d, i) => `<div style="height:${d.kwh / max * 100}%" class="${range === 'days' && i < 29 ? '' : ''}"><span class="tip">${d.label}: ${fmt(d.kwh, range === 'days' ? 1 : 0)} kWh</span></div>`).join('')}</div>
+      <div class="bar-axis"><span>${data[0].label}</span><span>${data[Math.floor(data.length / 2)].label}</span><span>${data[data.length - 1].label}</span></div>`;
+  }
+  function show() {
+    const tab = (location.hash.slice(1).split('/')[0]) || 'overview';
+    SL.$$('[data-tab]').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+    $('#tab').innerHTML = (R[tab] || R.overview)();
+  }
+  $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) location.hash = b.dataset.tab; });
+  window.addEventListener('hashchange', show);
+  $('#tab').addEventListener('click', (e) => {
+    const g = (s) => e.target.closest(s);
+    if (g('[data-range]')) { range = g('[data-range]').dataset.range; show(); }
+    if (g('[data-ask]')) SLAssistant.ask(g('[data-ask]').dataset.ask);
+    if (g('[data-doc]')) SL.fakeDownload(g('[data-doc]').dataset.doc);
+    if (g('[data-ticket]')) location.hash = 'support/' + g('[data-ticket]').dataset.ticket;
+    if (g('#copy')) { navigator.clipboard && navigator.clipboard.writeText(c.referral.code); SL.toast('Code copied'); }
+    if (g('#attach')) { const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => f.files[0] && SL.toast('Attached ' + esc(f.files[0].name)); f.click(); }
+    if (g('#moving')) SLAssistant.ask("I'm moving house, what happens to my system?");
+    if (g('#new-ticket')) SL.modal(`<h2>New support ticket</h2><form id="nt" class="stack">
+        <label class="field">Topic<select name="topic"><option>Panels</option><option>Inverter</option><option>Battery</option><option>Wallbox</option><option>App or monitoring</option><option>Billing</option><option>Other</option></select></label>
+        <label class="field">Subject<input name="subject" required placeholder="Short summary"></label>
+        <label class="field">Description<textarea name="text" required placeholder="What happened, and since when?"></textarea></label>
+        <label class="field">Photo <span class="help">Optional. A photo of the inverter display or the problem often tells us what's wrong.</span><input type="file" name="photo" accept="image/*"></label>
+        <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Open ticket</button></div></form>`, (m, close) => {
+      m.querySelector('#nt').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target), btn = ev.target.querySelector('.btn.primary');
+        btn.disabled = true; btn.textContent = 'Checking…';
+        const photo = fd.get('photo') && fd.get('photo').size ? fd.get('photo') : null;
+        const x = await SL.triageTicket({ subject: fd.get('subject'), text: fd.get('text'), topic: fd.get('topic') }, photo, { name: c.name, first_name: c.first_name, system: c.system });
+        const tr = x.triage;
+        m.innerHTML = `<div class="row between"><h2 style="margin:0">Ticket ${x.id} is open</h2>${SL.aiBadge(x.source)}</div>
+          <p class="muted">${tr.needs_technician ? 'A technician will contact you within 24 hours.' : 'Our team will reply within one working day.'}</p>
+          ${x.photo ? `<p class="small"><b>From your photo:</b> ${esc(x.photo.what_it_shows)}</p>` : ''}
+          ${tr.likely_cause ? `<p class="small"><b>Likely cause:</b> ${esc(tr.likely_cause)}</p>` : ''}
+          ${tr.self_fix ? `<div class="notice ${tr.urgency === 'urgent' ? 'warn' : ''}"><div><b>${tr.urgency === 'urgent' ? 'Do this now' : 'While you wait, try this'}</b><div class="small">${esc(tr.self_fix)}</div></div></div>` : ''}
+          <div class="actions"><button class="btn primary" id="ok">View ticket</button></div>`;
+        m.querySelector('#ok').addEventListener('click', () => { close(); location.hash = 'support/' + x.id; location.reload(); });
+      });
+    });
+  });
+  $('#tab').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (e.target.id === 'reply') {
+      const id = location.hash.split('/')[1], text = new FormData(e.target).get('text').trim(); if (!text) return;
+      SL.save((s) => { s.replies[id] = (s.replies[id] || []).concat({ from: c.name, date: SL.today(), text }); });
+      SL.toast('Reply sent'); setTimeout(() => location.reload(), 400);
+    }
+    if (e.target.id === 'invite') { SL.toast('Invite sent (demo)'); e.target.reset(); }
+    if (e.target.id === 'profile') {
+      const d = Object.fromEntries(new FormData(e.target));
+      SL.save((s) => { s.profile = Object.assign({}, s.profile, d, { first_name: d.name.split(' ')[0] }); });
+      SL.toast('Saved');
+    }
+  });
+  $('#tab').addEventListener('change', (e) => { const k = e.target.dataset.notif; if (k) { SL.save((s) => { s.notif[k] = e.target.checked; }); SL.toast('Preference saved'); } });
+  show();
+})();
+</script>
+</body>
+</html>

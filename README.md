@@ -10,6 +10,18 @@ The map shows a roof from above, so a sloped roof's real surface is larger: outl
 
 **On a Mac:** double-click `Start Solar Check.command`. The first start sets itself up (a minute or two), and then it opens in your browser.
 
+**From a terminal (Mac or Linux), in the background:**
+
+```
+make up        # start it; prints the address, usually http://127.0.0.1:8090/
+make down      # stop it
+make status    # is it running?
+make logs      # follow the log (Ctrl+C stops following, not the app)
+```
+
+The first `make up` sets everything up. Langflow settings can go in a `.env` file next to the Makefile (it is not
+put in git), for example `SOLAR_LANGFLOW_URL=http://localhost:7860`.
+
 **Anywhere else, with Python 3.11 or newer:**
 
 ```
@@ -94,6 +106,18 @@ All optional, as environment variables:
 | `SOLAR_GEOCODER_MIN_INTERVAL_S` | `1.0` | Pause between address requests |
 | `SOLAR_PVGIS_MAX_PARALLEL` | `8` | Parallel requests to PVGIS |
 | `SOLAR_USER_AGENT` | `solar-check/3.0` | Sent to the data services |
+| `SOLAR_LANGFLOW_URL` | empty | Langflow server, for example `http://localhost:7860`. Empty: every AI feature runs in demo mode |
+| `SOLAR_LANGFLOW_API_KEY` | empty | Langflow API key (sent as `x-api-key`). Keep it out of git |
+
+## AI (Langflow)
+
+The chat, bill reading, photo checks, ticket sorting and the staff helpers each run on their own Langflow flow.
+Prices, sizing, payback and bookings never come from AI. Which flow does what, what it receives and what it must
+return: [docs/langflow-flows.md](docs/langflow-flows.md).
+
+To connect a flow, put its ID in `data/ai.json` (picked up without a restart) and set the two variables above.
+**Staff dashboard → AI flows** (`/admin#ai`) shows which flows are live and has a Test button for each.
+Flows without an ID keep using the built-in demo answers.
 
 ## Before going live
 

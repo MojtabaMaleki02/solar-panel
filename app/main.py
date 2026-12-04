@@ -1,13 +1,13 @@
 '''Solar check web app (FastAPI).'''
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, settings, sources
+from . import ai, config, settings, sources
 from .analysis import analyse
 
 WEB = config.ROOT / 'web'
@@ -56,6 +56,22 @@ async def api_search(q: str = Query(..., min_length=2, max_length=200)):
     return await run_in_threadpool(sources.search, q)
 
 
+@app.get('/api/ai/status')
+def ai_status():
+    '''Which AI features run on Langflow and which are still in demo mode.'''
+    return ai.status()
+
+
+@app.post('/api/ai/{feature}')
+async def ai_run(feature: str, input: dict = Body(default_factory=dict), session_id: str | None = Body(None),
+                 file: dict | None = Body(None)):
+    '''Run one AI feature. Body: {"input": {...}, "session_id": "...", "file": {"name": ..., "data_b64": ...}}.'''
+    try:
+        return await run_in_threadpool(ai.run, feature, input, session_id, file)
+    except ai.AIError as e:
+        return JSONResponse({'error': str(e)}, status_code=404 if feature not in ai.FEATURES else 502)
+
+
 @app.exception_handler(HTTPException)
 def http_error(request, exc):
     return JSONResponse({'error': exc.detail}, status_code=exc.status_code)
@@ -65,3 +81,15 @@ def http_error(request, exc):
 def validation_error(request, exc):
     fields = ', '.join(str(e['loc'][-1]) for e in exc.errors())
     return JSONResponse({'error': 'Invalid input: {}.'.format(fields)}, status_code=422)
+
+
+# Last, so it never shadows the routes above.
+# Pages of the Sunlane demo (shop, quote, account, staff...). Their data is fake, in web/static/demo/.
+PAGES = ('shop', 'product', 'quote', 'checkout', 'account', 'help', 'assistant', 'admin')
+
+
+@app.get('/{page}', include_in_schema=False)
+def page(page: str):
+    if page not in PAGES:
+        raise HTTPException(404, 'Page not found.')
+    return FileResponse(WEB / (page + '.html'), headers={'Cache-Control': 'no-cache'})

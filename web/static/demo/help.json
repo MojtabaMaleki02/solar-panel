@@ -1,0 +1,65 @@
+{
+  "categories": ["Before you buy", "Installation", "Owning your system", "Billing and financing"],
+  "articles": [
+    { "id": "installation", "title": "How installation works", "category": "Installation", "updated": "2026-10-02", "doc": "Customer guide: installation",
+      "summary": "From first contact to producing power in 4–8 weeks, step by step.",
+      "sections": [
+        { "h": "1. Roof survey", "p": "An engineer visits for about an hour. They check the roof, the fuse box, the place for the inverter and any shading. The survey is free." },
+        { "h": "2. Fixed-price offer", "p": "Within 3 working days you get a fixed-price offer. The price does not change after you sign, unless you change the order." },
+        { "h": "3. Grid registration", "p": "We register the system with your grid operator. This usually takes 2–4 weeks, and you do not need to do anything." },
+        { "h": "4. Installation", "p": "Most homes take 1–2 days. Scaffolding goes up the day before. You need to be home at the start and at the end." },
+        { "h": "5. Switch-on", "p": "We switch the system on, set up the app with you and explain the inverter display." }
+      ] },
+    { "id": "payback", "title": "How we calculate payback", "category": "Before you buy", "updated": "2026-09-14", "doc": "How we calculate payback",
+      "summary": "What goes into the payback time and the profit we show you.",
+      "sections": [
+        { "h": "What you save", "p": "Every kWh you use yourself is a kWh you don't buy from the grid. It is worth your electricity price." },
+        { "h": "What you earn", "p": "Power you don't use is sold to the grid at the feed-in tariff, which is usually much lower than the electricity price." },
+        { "h": "Payback", "p": "Payback is the year in which savings and sales, minus maintenance, add up to the installation cost. Using more of your own power, for example with a battery, a heat pump or an electric car, shortens it." }
+      ] },
+    { "id": "battery", "title": "Do I need a battery?", "category": "Before you buy", "updated": "2026-08-30", "doc": "Battery storage FAQ",
+      "summary": "When a battery pays off, and which size to choose.",
+      "sections": [
+        { "h": "What a battery does", "p": "It stores solar power from the middle of the day for the evening and night. Without one, homes typically use 30–40% of their solar power; with one, 60–70%." },
+        { "h": "Which size", "p": "As a rule of thumb: 1 kWh of battery per 1,000 kWh of yearly use. Most families choose 5–10 kWh." },
+        { "h": "Adding one later", "p": "All our hybrid inverters are battery-ready, so you can add a battery at any time without changing the inverter." }
+      ] },
+    { "id": "financing", "title": "Financing and subsidies", "category": "Billing and financing", "updated": "2026-11-05", "doc": "Financing & subsidies",
+      "summary": "Pay at once, pay a deposit, or pay monthly. Plus public support.",
+      "sections": [
+        { "h": "Payment options", "p": "Pay in full after installation, pay a 20% deposit and the rest after switch-on, or spread the cost over 5, 10 or 15 years at 3.9% APR." },
+        { "h": "Subsidies", "p": "Support depends on your country and region: reduced tax on home systems, low-interest loans and regional grants. Your advisor checks which apply to you." }
+      ] },
+    { "id": "warranty", "title": "Warranty terms", "category": "Owning your system", "updated": "2026-07-01", "doc": "Warranty terms",
+      "summary": "What is covered, for how long, and how to make a claim.",
+      "sections": [
+        { "h": "Panels", "p": "25–30 years product and performance warranty, depending on the panel: at least 80% of the original output after 25 years." },
+        { "h": "Inverter and battery", "p": "10 years, or 15 years with the Care plan." },
+        { "h": "Our work", "p": "5 to 15 years on the installation, depending on the package." },
+        { "h": "Making a claim", "p": "Open a support ticket in your account or ask the assistant. Photos of the problem help us fix it faster." }
+      ] },
+    { "id": "maintenance", "title": "Looking after your system", "category": "Owning your system", "updated": "2026-05-20", "doc": "Maintenance guide",
+      "summary": "Very little care is needed. Here's what is worth doing.",
+      "sections": [
+        { "h": "Cleaning", "p": "Rain cleans most panels. Cleaning is only worth it near farms, trees or busy roads." },
+        { "h": "Checks", "p": "We recommend a check every 2–3 years. The Care plan includes a yearly visit." }
+      ] },
+    { "id": "monitoring", "title": "The app shows no data", "category": "Owning your system", "updated": "2026-11-18", "doc": "Monitoring app help",
+      "summary": "Usually the inverter has lost its Wi-Fi connection. Here's how to fix it.",
+      "sections": [
+        { "h": "Check the inverter", "p": "If the inverter display shows power, the system is producing; only the data upload has stopped." },
+        { "h": "Reconnect Wi-Fi", "p": "Restart your router, then hold the inverter's Wi-Fi button for 5 seconds. Data appears again within an hour, including the missed days." }
+      ] },
+    { "id": "prices", "title": "Price list 2026", "category": "Billing and financing", "updated": "2026-01-10", "doc": "Price list 2026",
+      "summary": "Package prices per kWp, add-ons and services.",
+      "sections": [
+        { "h": "Packages", "p": "Essential €1,290 per kWp, Comfort €1,450 per kWp, Premium €1,450 per kWp plus €6,490 (battery, meter and care). All include installation." },
+        { "h": "Add-ons", "p": "See the shop for current prices of batteries, wallboxes, heat pumps and services." }
+      ] },
+    { "id": "moving", "title": "Moving house with a solar system", "category": "Owning your system", "updated": "2026-04-02", "doc": "Moving house",
+      "summary": "How to hand the system, the warranty and the app over to the new owner.",
+      "sections": [
+        { "h": "Transfer", "p": "The warranty and the app move with the house. Tell us the new owner's name and we transfer everything at no cost." }
+      ] }
+  ]
+}
